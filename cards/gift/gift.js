@@ -303,8 +303,9 @@ function buildGallery() {
         </div>
         <div class="tl-gift-gallery" id="tlGiftGallery">
             ${giftImages.map((url, i) => `
-                <button type="button" class="tl-gift-gallery-tile" data-index="${i}">
-                    <img src="${url}" alt="صورة ${i + 1}" loading="${i < 4 ? "eager" : "lazy"}" draggable="false">
+                <button type="button" class="tl-gift-gallery-tile" data-index="${i}" style="--i:${i}">
+                    <img src="${url}" alt="صورة ${i + 1}"
+                         loading="${i < 4 ? "eager" : "lazy"}" draggable="false">
                     <span class="tl-gift-gallery-tile-overlay" aria-hidden="true">
                         <i class="fa-solid fa-magnifying-glass-plus"></i>
                     </span>
@@ -324,10 +325,12 @@ function buildVideos() {
         </div>
         <div class="tl-gift-videos-grid">
             ${giftVideos.map((v, i) => `
-                <button type="button" class="tl-gift-video-tile" data-index="${i}">
-                    <span class="tl-gift-video-poster" aria-hidden="true">
-                        <i class="fa-solid fa-film"></i>
-                    </span>
+                <button type="button" class="tl-gift-video-tile" data-index="${i}" style="--i:${i}">
+                    <video class="tl-gift-video-thumb"
+                           src="${v.url}#t=0.1"
+                           preload="metadata" muted playsinline
+                           aria-hidden="true"></video>
+                    <span class="tl-gift-video-scrim" aria-hidden="true"></span>
                     <span class="tl-gift-video-play" aria-hidden="true">
                         <i class="fa-solid fa-play"></i>
                     </span>
@@ -402,12 +405,18 @@ function buildBgMusicUi() {
     return `
     <div class="tl-gift-bgmusic" id="tlGiftBgMusic" aria-live="polite">
         <audio id="tlGiftBgAudio" loop preload="auto"></audio>
-        <button type="button" class="tl-gift-bgmusic-btn" id="tlGiftBgToggle"
-                aria-label="تشغيل/إيقاف موسيقى الخلفية" aria-pressed="false">
-            <i class="fa-solid fa-music"></i>
-            <span class="tl-gift-bgmusic-pulse" aria-hidden="true"></span>
-        </button>
-        <div class="tl-gift-bgmusic-panel">
+        <div class="tl-gift-bgmusic-bar">
+            <button type="button" class="tl-gift-bgmusic-btn" id="tlGiftBgToggle"
+                    aria-label="تشغيل/إيقاف موسيقى الخلفية" aria-pressed="false">
+                <i class="fa-solid fa-music"></i>
+                <span class="tl-gift-bgmusic-pulse" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="tl-gift-bgmusic-expand" id="tlGiftBgExpand"
+                    aria-label="لوحة التحكم بالموسيقى" aria-expanded="false">
+                <i class="fa-solid fa-sliders"></i>
+            </button>
+        </div>
+        <div class="tl-gift-bgmusic-panel" id="tlGiftBgPanel">
             <span class="tl-gift-bgmusic-label">موسيقى خلفية</span>
             <input type="range" class="tl-gift-bgmusic-vol" id="tlGiftBgVolume"
                    min="0" max="1" step="0.01" value="0.5" aria-label="مستوى الصوت">
@@ -449,9 +458,11 @@ function bindOpenExperience() {
 
         await tryStartBgMusic();
 
-        document.querySelectorAll(".tl-gift-content .tl-gift-section").forEach(s => {
-            if (s.getBoundingClientRect().top < window.innerHeight * 0.9) {
-                s.classList.add("tl-gift-revealed");
+        // Stagger-reveal sections currently near viewport
+        const sections = content.querySelectorAll(".tl-gift-section");
+        sections.forEach((s, i) => {
+            if (s.getBoundingClientRect().top < window.innerHeight + 120) {
+                setTimeout(() => s.classList.add("tl-gift-revealed"), 120 + i * 90);
             }
         });
 
@@ -507,12 +518,19 @@ function bindBgMusic() {
     if (!bgMusicUrl) return;
     const audio = document.getElementById("tlGiftBgAudio");
     const toggle = document.getElementById("tlGiftBgToggle");
+    const expand = document.getElementById("tlGiftBgExpand");
     const volume = document.getElementById("tlGiftBgVolume");
-    if (!audio || !toggle) return;
+    const wrapper = document.getElementById("tlGiftBgMusic");
+    if (!audio || !toggle || !wrapper) return;
 
     const onToggle = () => {
         audioManager.toggleBackground();
         updateBgMusicUi(!audio.paused);
+    };
+
+    const onExpand = () => {
+        const isOpen = wrapper.classList.toggle("tl-gift-bgmusic--panel-open");
+        expand.setAttribute("aria-expanded", isOpen ? "true" : "false");
     };
 
     const onVolume = (e) => {
@@ -524,12 +542,14 @@ function bindBgMusic() {
     const onPause = () => updateBgMusicUi(false);
 
     toggle.addEventListener("click", onToggle);
+    expand?.addEventListener("click", onExpand);
     volume?.addEventListener("input", onVolume);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
 
     cleanupFns.push(() => {
         toggle.removeEventListener("click", onToggle);
+        expand?.removeEventListener("click", onExpand);
         volume?.removeEventListener("input", onVolume);
         audio.removeEventListener("play", onPlay);
         audio.removeEventListener("pause", onPause);
@@ -698,55 +718,67 @@ function bindAudioList() {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
 
-    items.forEach((item, i) => {
-        const handler = () => {
-            if (i === currentIndex) {
-                if (audio.paused) audio.play().catch(() => {});
-                else audio.pause();
-            } else {
-                loadTrack(i, true);
-            }
-        };
-        item.addEventListener("click", handler);
-        cleanupFns.push(() => item.removeEventListener("click", handler));
-    });
-
-    const onPlayBtn = () => {
-        if (currentIndex < 0) return loadTrack(0, true);
+    const onPlayClick = () => {
+        if (currentIndex === -1 && audioTracks.length) {
+            loadTrack(0, true);
+            return;
+        }
         if (audio.paused) audio.play().catch(() => {});
         else audio.pause();
     };
-    const onPrev = () => loadTrack(currentIndex - 1, true);
-    const onNext = () => loadTrack(currentIndex + 1, true);
+    const onPrevClick = () => loadTrack(currentIndex <= 0 ? audioTracks.length - 1 : currentIndex - 1, true);
+    const onNextClick = () => loadTrack(currentIndex >= audioTracks.length - 1 ? 0 : currentIndex + 1, true);
 
-    playBtn?.addEventListener("click", onPlayBtn);
-    prevBtn?.addEventListener("click", onPrev);
-    nextBtn?.addEventListener("click", onNext);
+    playBtn?.addEventListener("click", onPlayClick);
+    prevBtn?.addEventListener("click", onPrevClick);
+    nextBtn?.addEventListener("click", onNextClick);
 
-    const onBarClick = (e) => {
-        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const onSeek = (e) => {
+        if (!bar || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
         const rect = bar.getBoundingClientRect();
-        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        audio.currentTime = pct * audio.duration;
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        audio.currentTime = ratio * audio.duration;
     };
-    bar?.addEventListener("click", onBarClick);
+    bar?.addEventListener("click", onSeek);
+
+    items.forEach((item, idx) => {
+        const onItemSelect = () => {
+            if (currentIndex === idx && !audio.paused) {
+                audio.pause();
+            } else {
+                loadTrack(idx, true);
+            }
+        };
+        const onItemKey = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onItemSelect();
+            }
+        };
+        item.addEventListener("click", onItemSelect);
+        item.addEventListener("keydown", onItemKey);
+        cleanupFns.push(() => {
+            item.removeEventListener("click", onItemSelect);
+            item.removeEventListener("keydown", onItemKey);
+        });
+    });
 
     cleanupFns.push(() => {
-        playBtn?.removeEventListener("click", onPlayBtn);
-        prevBtn?.removeEventListener("click", onPrev);
-        nextBtn?.removeEventListener("click", onNext);
-        bar?.removeEventListener("click", onBarClick);
         audio.removeEventListener("timeupdate", onTimeUpdate);
         audio.removeEventListener("loadedmetadata", onLoadedMeta);
         audio.removeEventListener("play", onPlay);
         audio.removeEventListener("pause", onPause);
         audio.removeEventListener("ended", onEnded);
+        playBtn?.removeEventListener("click", onPlayClick);
+        prevBtn?.removeEventListener("click", onPrevClick);
+        nextBtn?.removeEventListener("click", onNextClick);
+        bar?.removeEventListener("click", onSeek);
+        audioManager.unregisterForeground(audio);
         try {
             audio.pause();
             audio.removeAttribute("src");
             audio.load();
         } catch {}
-        audioManager.unregisterForeground(audio);
     });
 }
 
@@ -754,27 +786,24 @@ function bindAudioList() {
 // Scroll reveal
 // ──────────────────────────────────────────────────────────
 function setupScrollReveal() {
-    const sections = document.querySelectorAll(".tl-gift-content .tl-gift-section");
-    if (!sections.length) return;
-
-    if (reduceMotion()) {
-        sections.forEach(s => s.classList.add("tl-gift-revealed"));
+    if (reduceMotion() || typeof IntersectionObserver === "undefined") {
+        document.querySelectorAll(".tl-gift-section").forEach(s => s.classList.add("tl-gift-revealed"));
         return;
     }
 
-    const io = new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                e.target.classList.add("tl-gift-revealed");
-                io.unobserve(e.target);
-            }
-        });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    const observer = new IntersectionObserver(
+        (entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("tl-gift-revealed");
+                    observer.unobserve(entry.target);
+                }
+            });
+        },
+        { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
 
-    sections.forEach(s => {
-        s.classList.add("tl-gift-reveal");
-        io.observe(s);
-    });
+    document.querySelectorAll(".tl-gift-section").forEach(s => observer.observe(s));
 
-    cleanupFns.push(() => io.disconnect());
+    cleanupFns.push(() => observer.disconnect());
 }
