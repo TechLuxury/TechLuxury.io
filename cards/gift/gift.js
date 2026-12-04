@@ -1,5 +1,6 @@
 // ============================================================
 // 🎁 Gift Card — Interactive Digital Gift Experience
+// Self-contained (no external media-controller dependency)
 // Isolated (.tl-gift-*) — does not affect other card types.
 // ============================================================
 
@@ -12,7 +13,97 @@ import {
 } from "../../js/card-shared.js";
 
 import { decryptText } from "../../js/encryption.js";
-import { audioManager } from "./media-controller.js";
+
+// ──────────────────────────────────────────────────────────
+// 🎛️ Audio Manager (inline — no extra file needed)
+// Ensures only one audio source plays at a time.
+// ──────────────────────────────────────────────────────────
+const audioManager = (() => {
+    let bgEl = null;
+    let bgWasPlaying = false;
+    let bgUserPaused = false;
+    const foregrounds = new Set();
+
+    return {
+        registerBackground(el) {
+            if (el) bgEl = el;
+        },
+
+        async playBackground() {
+            if (!bgEl) return false;
+            try {
+                if (typeof bgEl.volume !== "number") bgEl.volume = 0.5;
+                await bgEl.play();
+                return true;
+            } catch {
+                return false;
+            }
+        },
+
+        toggleBackground() {
+            if (!bgEl) return;
+            if (bgEl.paused) {
+                bgUserPaused = false;
+                bgEl.play().catch(() => {});
+            } else {
+                bgUserPaused = true;
+                bgEl.pause();
+            }
+        },
+
+        registerForeground(el) {
+            if (!el || foregrounds.has(el)) return;
+            foregrounds.add(el);
+
+            el._tlOnPlay = () => {
+                for (const other of foregrounds) {
+                    if (other !== el && !other.paused) {
+                        try { other.pause(); } catch {}
+                    }
+                }
+                if (bgEl && !bgEl.paused) {
+                    bgWasPlaying = true;
+                    bgEl.pause();
+                }
+            };
+
+            el._tlOnStop = () => {
+                setTimeout(() => {
+                    if (el._tlSwitching) return;
+                    const anyPlaying = Array.from(foregrounds).some(
+                        f => f !== el && !f.paused && !f.ended
+                    );
+                    if (anyPlaying) return;
+                    if (bgEl && bgWasPlaying && !bgUserPaused) {
+                        bgEl.play().catch(() => {});
+                    }
+                    bgWasPlaying = false;
+                }, 120);
+            };
+
+            el.addEventListener("play", el._tlOnPlay);
+            el.addEventListener("pause", el._tlOnStop);
+            el.addEventListener("ended", el._tlOnStop);
+        },
+
+        unregisterForeground(el) {
+            if (!el || !foregrounds.has(el)) return;
+            if (el._tlOnPlay) el.removeEventListener("play", el._tlOnPlay);
+            if (el._tlOnStop) {
+                el.removeEventListener("pause", el._tlOnStop);
+                el.removeEventListener("ended", el._tlOnStop);
+            }
+            foregrounds.delete(el);
+        },
+
+        destroy() {
+            for (const el of Array.from(foregrounds)) this.unregisterForeground(el);
+            bgEl = null;
+            bgWasPlaying = false;
+            bgUserPaused = false;
+        }
+    };
+})();
 
 // ──────────────────────────────────────────────────────────
 // Local state
@@ -109,7 +200,6 @@ export async function render(card, cardId, key) {
     bgMusicUrl = (typeof card.bgMusicUrl === "string" && card.bgMusicUrl)
         ? card.bgMusicUrl : null;
 
-    // ── Shared particle effect (still called to match old behaviour) ──
     startEffect("hearts", typeInfo.color);
 
     // ── Render ──
@@ -127,7 +217,7 @@ export async function render(card, cardId, key) {
 }
 
 // ──────────────────────────────────────────────────────────
-// Cleanup before re-render
+// Cleanup
 // ──────────────────────────────────────────────────────────
 function cleanupPrevious() {
     cleanupFns.forEach(fn => { try { fn(); } catch {} });
@@ -338,7 +428,7 @@ function buildVideoModal() {
 }
 
 // ──────────────────────────────────────────────────────────
-// Open experience (gift box)
+// Open experience
 // ──────────────────────────────────────────────────────────
 function bindOpenExperience() {
     const box = document.getElementById("tlGiftBox");
@@ -357,10 +447,8 @@ function bindOpenExperience() {
 
         if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
 
-        // Start bg music — user gesture now allows it
         await tryStartBgMusic();
 
-        // Trigger scroll reveal for first visible section
         document.querySelectorAll(".tl-gift-content .tl-gift-section").forEach(s => {
             if (s.getBoundingClientRect().top < window.innerHeight * 0.9) {
                 s.classList.add("tl-gift-revealed");
@@ -368,7 +456,10 @@ function bindOpenExperience() {
         });
 
         setTimeout(() => {
-            content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+            content.scrollIntoView({
+                behavior: reduceMotion() ? "auto" : "smooth",
+                block: "start"
+            });
         }, 500);
     };
 
@@ -382,8 +473,7 @@ function bindOpenExperience() {
 }
 
 function spawnHeartsBurst(container) {
-    const count = 14;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < 14; i++) {
         setTimeout(() => {
             const h = document.createElement("span");
             h.className = "tl-gift-heart-float";
@@ -584,7 +674,6 @@ function bindAudioList() {
 
     audioManager.registerForeground(audio);
 
-    // Listener refs (for cleanup)
     const onTimeUpdate = () => {
         if (fill && Number.isFinite(audio.duration) && audio.duration > 0) {
             fill.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
@@ -609,7 +698,6 @@ function bindAudioList() {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("ended", onEnded);
 
-    // Track clicks
     items.forEach((item, i) => {
         const handler = () => {
             if (i === currentIndex) {
@@ -623,7 +711,6 @@ function bindAudioList() {
         cleanupFns.push(() => item.removeEventListener("click", handler));
     });
 
-    // Controls
     const onPlayBtn = () => {
         if (currentIndex < 0) return loadTrack(0, true);
         if (audio.paused) audio.play().catch(() => {});
