@@ -1,6 +1,6 @@
 // ============================================================
-// 🎁 Gift Card — new modular renderer
-// Isolated: only gift-specific logic + prefixed CSS classes (.tl-gift-*)
+// 🎁 Gift Card — Interactive Digital Gift Experience
+// Isolated (.tl-gift-*) — does not affect other card types.
 // ============================================================
 
 import {
@@ -8,16 +8,24 @@ import {
     escapeHtml, hideLoading,
     loadEncryptedImage, loadEncryptedVideo,
     openLightbox,
-    startMusic, startEffect
+    startEffect
 } from "../../js/card-shared.js";
 
 import { decryptText } from "../../js/encryption.js";
+import { audioManager } from "./media-controller.js";
 
 // ──────────────────────────────────────────────────────────
 // Local state
 // ──────────────────────────────────────────────────────────
 let giftImages = [];
-let currentSlide = 0;
+let giftVideos = [];
+let audioTracks = [];
+let bgMusicUrl = null;
+let opened = false;
+let cleanupFns = [];
+
+const reduceMotion = () =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ──────────────────────────────────────────────────────────
 // Public entry
@@ -27,10 +35,12 @@ export async function render(card, cardId, key) {
     if (key) state.currentEncryptionKey = key;
 
     hideLoading();
+    cleanupPrevious();
+
     const typeInfo = CARD_TYPES.gift;
     document.documentElement.style.setProperty("--accent", typeInfo.color);
 
-    // Decrypt message
+    // ── Message ──
     let messageText = "";
     if (typeof card.message === "string") {
         messageText = card.message;
@@ -41,191 +51,643 @@ export async function render(card, cardId, key) {
                 card.message.iv,
                 state.currentEncryptionKey
             );
-        } catch { messageText = "⚠️ تعذّر فك تشفير الرسالة"; }
+        } catch {
+            messageText = "⚠️ تعذّر فك تشفير الرسالة";
+        }
     }
 
-    // Decrypt images
-    const decryptedImages = [];
-    for (const img of (card.images || [])) {
-        const url = await loadEncryptedImage(img, state.currentEncryptionKey);
-        if (url) decryptedImages.push(url);
-    }
-    giftImages = decryptedImages;
+    // ── Images (parallel) ──
+    const imageSrc = Array.isArray(card.images) ? card.images : [];
+    const imageResults = await Promise.all(
+        imageSrc.map(img =>
+            loadEncryptedImage(img, state.currentEncryptionKey).catch(() => null)
+        )
+    );
+    giftImages = imageResults.filter(Boolean);
 
-    // Decrypt video
-    let videoUrl = null;
-    if (typeof card.video === "string") {
-        videoUrl = card.video;
-    } else if (card.video?.encrypted) {
-        videoUrl = await loadEncryptedVideo(card.video, state.currentEncryptionKey);
-    }
+    // ── Videos: new array (card.videos) + legacy single (card.video) ──
+    const videoSrc = (Array.isArray(card.videos) && card.videos.length)
+        ? card.videos
+        : (card.video ? [card.video] : []);
 
-    // Optional music
-    if (card.bgMusicUrl) startMusic(card.bgMusicUrl);
+    const videoResults = await Promise.all(
+        videoSrc.map(async (v, i) => {
+            const url = await loadEncryptedVideo(v, state.currentEncryptionKey).catch(() => null);
+            if (!url) return null;
+            return {
+                url,
+                title: (typeof v === "object" && v && v.title) || `فيديو ${i + 1}`
+            };
+        })
+    );
+    giftVideos = videoResults.filter(Boolean);
+
+    // ── Audio tracks (optional new field card.audioTracks) ──
+    const audioSrc = Array.isArray(card.audioTracks) ? card.audioTracks : [];
+    const audioResults = await Promise.all(
+        audioSrc.map(async (a, i) => {
+            if (!a) return null;
+            const url = await loadEncryptedVideo(a, state.currentEncryptionKey).catch(() => null);
+            if (!url) return null;
+
+            let cover = null;
+            if (typeof a === "object" && a.cover) {
+                cover = await loadEncryptedImage(a.cover, state.currentEncryptionKey).catch(() => null);
+            }
+
+            return {
+                url,
+                title: (typeof a === "object" && a && a.title) || `مقطع ${i + 1}`,
+                artist: (typeof a === "object" && a && a.artist) || "",
+                cover
+            };
+        })
+    );
+    audioTracks = audioResults.filter(Boolean);
+
+    // ── Background music (public URL, legacy field) ──
+    bgMusicUrl = (typeof card.bgMusicUrl === "string" && card.bgMusicUrl)
+        ? card.bgMusicUrl : null;
+
+    // ── Shared particle effect (still called to match old behaviour) ──
     startEffect("hearts", typeInfo.color);
 
-    // Render
-    dom.viewContainer.innerHTML = buildGiftHtml(card, messageText, decryptedImages, videoUrl);
+    // ── Render ──
+    dom.viewContainer.innerHTML = buildGiftHtml(card, messageText);
 
-    // Bind
-    bindEnvelope();
-    if (decryptedImages.length > 1) bindGallery(decryptedImages);
+    // ── Bindings ──
+    bindOpenExperience();
+    bindBgMusic();
+    bindGallery();
+    bindVideos();
+    bindAudioList();
+    setupScrollReveal();
 
     document.title = card.title || "🎁 هدية خاصة";
 }
 
 // ──────────────────────────────────────────────────────────
-// HTML template (prefixed classes .tl-gift-*)
+// Cleanup before re-render
 // ──────────────────────────────────────────────────────────
-function buildGiftHtml(card, message, images, videoUrl) {
-    return `
-        <div class="tl-gift-card">
-            <header class="tl-gift-header">
-                <div class="tl-gift-icon"><i class="fa-solid fa-gift"></i></div>
-                <h1 class="tl-gift-title">${escapeHtml(card.title) || "🎁 هدية خاصة 🎁"}</h1>
-                <span class="tl-gift-label"><i class="fa-solid fa-gift"></i> كرت هدية</span>
-            </header>
-
-            ${message ? buildEnvelope(message) : ""}
-            ${images.length ? buildAlbum(images) : ""}
-            ${videoUrl ? buildVideo(videoUrl) : ""}
-        </div>
-    `;
+function cleanupPrevious() {
+    cleanupFns.forEach(fn => { try { fn(); } catch {} });
+    cleanupFns = [];
+    audioManager.destroy();
+    document.body.style.overflow = "";
+    giftImages = [];
+    giftVideos = [];
+    audioTracks = [];
+    bgMusicUrl = null;
+    opened = false;
 }
 
-function buildEnvelope(message) {
+// ──────────────────────────────────────────────────────────
+// HTML builders
+// ──────────────────────────────────────────────────────────
+function buildGiftHtml(card, message) {
     return `
-        <section class="tl-gift-message-section">
-            <div class="tl-gift-envelope-wrapper" id="tlGiftEnvelopeWrapper">
-                <button type="button" class="tl-gift-envelope" id="tlGiftEnvelope" aria-label="فتح الرسالة">
-                    <div class="tl-gift-letter">
-                        <div class="tl-gift-letter-content">
-                            <div class="tl-gift-letter-icon">💌</div>
-                            <div class="tl-gift-letter-title">رسالة خاصة لك</div>
-                            <div class="tl-gift-letter-divider"></div>
-                            <p class="tl-gift-letter-message">${escapeHtml(message)}</p>
-                        </div>
-                    </div>
-                    <div class="tl-gift-envelope-body">
-                        <div class="tl-gift-envelope-heart">♥</div>
-                    </div>
-                    <div class="tl-gift-envelope-flap"></div>
-                    <div class="tl-gift-envelope-open-text">
-                        <i class="fa-solid fa-hand-pointer"></i>
-                        <span>اضغط لفتح الرسالة</span>
-                    </div>
+    <div class="tl-gift-card" data-gift-opened="false">
+
+        <section class="tl-gift-hero">
+            <div class="tl-gift-box-stage" id="tlGiftBoxStage">
+                <button type="button" class="tl-gift-box" id="tlGiftBox" aria-label="افتح الهدية">
+                    <span class="tl-gift-box-shadow" aria-hidden="true"></span>
+                    <span class="tl-gift-box-body" aria-hidden="true">
+                        <span class="tl-gift-box-ribbon-v"></span>
+                        <span class="tl-gift-box-ribbon-h"></span>
+                    </span>
+                    <span class="tl-gift-box-lid" aria-hidden="true">
+                        <span class="tl-gift-box-bow">🎀</span>
+                        <span class="tl-gift-box-ribbon-v"></span>
+                    </span>
+                </button>
+            </div>
+            <div class="tl-gift-hero-text">
+                <span class="tl-gift-label"><i class="fa-solid fa-gift"></i> كرت هدية</span>
+                <h1 class="tl-gift-title">${escapeHtml(card.title) || "🎁 هدية خاصة 🎁"}</h1>
+                <p class="tl-gift-subtitle">أُهديت إليك بكل الحب — اضغط على الصندوق لبدء التجربة</p>
+                <button type="button" class="tl-gift-open-btn" id="tlGiftOpenBtn">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    افتح الهدية
                 </button>
             </div>
         </section>
-    `;
+
+        <div class="tl-gift-content" id="tlGiftContent" aria-hidden="true">
+            ${message ? buildMessage(message) : ""}
+            ${giftImages.length ? buildGallery() : ""}
+            ${giftVideos.length ? buildVideos() : ""}
+            ${audioTracks.length ? buildAudioList() : ""}
+            ${buildFooter()}
+        </div>
+
+        ${bgMusicUrl ? buildBgMusicUi() : ""}
+        ${buildVideoModal()}
+    </div>`;
 }
 
-function buildAlbum(images) {
-    const useThumbs = images.length > 4;
+function buildMessage(message) {
     return `
-        <h3 class="tl-gift-section-title">
-            <i class="fa-solid fa-images"></i> ألبوم الصور (${images.length})
-        </h3>
-        <div class="tl-gift-album" id="tlGiftAlbum">
-            <div class="tl-gift-viewport">
-                ${images.map((url, i) => `
-                    <div class="tl-gift-slide ${i === 0 ? "active" : ""}" data-slide="${i}">
-                        <img src="${url}" alt="صورة ${i + 1}" loading="${i === 0 ? "eager" : "lazy"}" draggable="false">
-                    </div>
-                `).join("")}
-                ${images.length > 1 ? `
-                    <button class="tl-gift-nav prev" data-nav="prev" aria-label="السابق">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                    <button class="tl-gift-nav next" data-nav="next" aria-label="التالي">
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                ` : ""}
+    <section class="tl-gift-section">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title">
+                <i class="fa-solid fa-envelope-open-text"></i> رسالة خاصة
+            </h3>
+        </div>
+        <div class="tl-gift-message-card">
+            <div class="tl-gift-message-inner">
+                <span class="tl-gift-message-icon">💌</span>
+                <p class="tl-gift-message-text">${escapeHtml(message)}</p>
             </div>
-            ${images.length > 1 ? (
-                useThumbs
-                ? `<div class="tl-gift-thumbs">
-                    ${images.map((url, i) => `
-                        <button class="tl-gift-thumb ${i === 0 ? "active" : ""}" data-thumb="${i}">
-                            <img src="${url}" alt="" loading="lazy">
-                        </button>
-                    `).join("")}
-                   </div>`
-                : `<div class="tl-gift-dots">
-                    ${images.map((_, i) => `<button class="tl-gift-dot ${i === 0 ? "active" : ""}" data-dot="${i}"></button>`).join("")}
-                   </div>`
-            ) : ""}
         </div>
-    `;
+    </section>`;
 }
 
-function buildVideo(url) {
+function buildGallery() {
     return `
-        <h3 class="tl-gift-section-title"><i class="fa-solid fa-video"></i> الفيديو</h3>
-        <div class="tl-gift-video-wrapper">
-            <video controls playsinline preload="metadata">
-                <source src="${url}" type="video/mp4">
-            </video>
+    <section class="tl-gift-section">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title">
+                <i class="fa-solid fa-images"></i> ألبوم الصور (${giftImages.length})
+            </h3>
         </div>
-    `;
+        <div class="tl-gift-gallery" id="tlGiftGallery">
+            ${giftImages.map((url, i) => `
+                <button type="button" class="tl-gift-gallery-tile" data-index="${i}">
+                    <img src="${url}" alt="صورة ${i + 1}" loading="${i < 4 ? "eager" : "lazy"}" draggable="false">
+                    <span class="tl-gift-gallery-tile-overlay" aria-hidden="true">
+                        <i class="fa-solid fa-magnifying-glass-plus"></i>
+                    </span>
+                </button>
+            `).join("")}
+        </div>
+    </section>`;
+}
+
+function buildVideos() {
+    return `
+    <section class="tl-gift-section">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title">
+                <i class="fa-solid fa-video"></i> الفيديوهات (${giftVideos.length})
+            </h3>
+        </div>
+        <div class="tl-gift-videos-grid">
+            ${giftVideos.map((v, i) => `
+                <button type="button" class="tl-gift-video-tile" data-index="${i}">
+                    <span class="tl-gift-video-poster" aria-hidden="true">
+                        <i class="fa-solid fa-film"></i>
+                    </span>
+                    <span class="tl-gift-video-play" aria-hidden="true">
+                        <i class="fa-solid fa-play"></i>
+                    </span>
+                    <span class="tl-gift-video-title">${escapeHtml(v.title)}</span>
+                </button>
+            `).join("")}
+        </div>
+    </section>`;
+}
+
+function buildAudioList() {
+    return `
+    <section class="tl-gift-section">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title">
+                <i class="fa-solid fa-music"></i> قائمة التشغيل (${audioTracks.length})
+            </h3>
+        </div>
+        <div class="tl-gift-playlist">
+            <div class="tl-gift-playlist-controls">
+                <button type="button" class="tl-gift-ctrl" data-audio-ctrl="prev" aria-label="السابق">
+                    <i class="fa-solid fa-backward-step"></i>
+                </button>
+                <button type="button" class="tl-gift-ctrl tl-gift-ctrl-play" data-audio-ctrl="play" aria-label="تشغيل">
+                    <i class="fa-solid fa-play"></i>
+                </button>
+                <button type="button" class="tl-gift-ctrl" data-audio-ctrl="next" aria-label="التالي">
+                    <i class="fa-solid fa-forward-step"></i>
+                </button>
+                <div class="tl-gift-playlist-progress">
+                    <div class="tl-gift-playlist-bar" id="tlGiftAudioBar">
+                        <div class="tl-gift-playlist-fill" id="tlGiftAudioFill"></div>
+                    </div>
+                    <div class="tl-gift-playlist-times">
+                        <span id="tlGiftAudioCurrent">0:00</span>
+                        <span id="tlGiftAudioDuration">0:00</span>
+                    </div>
+                </div>
+            </div>
+            <ul class="tl-gift-playlist-items">
+                ${audioTracks.map((t, i) => `
+                    <li class="tl-gift-playlist-item" data-index="${i}" role="button" tabindex="0">
+                        <span class="tl-gift-track-cover">
+                            ${t.cover
+                                ? `<img src="${t.cover}" alt="">`
+                                : `<i class="fa-solid fa-music"></i>`}
+                        </span>
+                        <span class="tl-gift-track-meta">
+                            <span class="tl-gift-track-title">${escapeHtml(t.title)}</span>
+                            ${t.artist ? `<span class="tl-gift-track-artist">${escapeHtml(t.artist)}</span>` : ""}
+                        </span>
+                        <span class="tl-gift-track-play"><i class="fa-solid fa-play"></i></span>
+                    </li>
+                `).join("")}
+            </ul>
+            <audio id="tlGiftAudioEl" preload="metadata" playsinline></audio>
+        </div>
+    </section>`;
+}
+
+function buildFooter() {
+    return `
+    <section class="tl-gift-section tl-gift-footer">
+        <div class="tl-gift-footer-inner">
+            <span class="tl-gift-footer-heart">♥</span>
+            <span class="tl-gift-footer-text">من أجلك، بكل الحب</span>
+        </div>
+    </section>`;
+}
+
+function buildBgMusicUi() {
+    return `
+    <div class="tl-gift-bgmusic" id="tlGiftBgMusic" aria-live="polite">
+        <audio id="tlGiftBgAudio" loop preload="auto"></audio>
+        <button type="button" class="tl-gift-bgmusic-btn" id="tlGiftBgToggle"
+                aria-label="تشغيل/إيقاف موسيقى الخلفية" aria-pressed="false">
+            <i class="fa-solid fa-music"></i>
+            <span class="tl-gift-bgmusic-pulse" aria-hidden="true"></span>
+        </button>
+        <div class="tl-gift-bgmusic-panel">
+            <span class="tl-gift-bgmusic-label">موسيقى خلفية</span>
+            <input type="range" class="tl-gift-bgmusic-vol" id="tlGiftBgVolume"
+                   min="0" max="1" step="0.01" value="0.5" aria-label="مستوى الصوت">
+        </div>
+    </div>`;
+}
+
+function buildVideoModal() {
+    return `
+    <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true">
+        <div class="tl-gift-video-modal-inner">
+            <button type="button" class="tl-gift-video-modal-close" id="tlGiftVideoClose" aria-label="إغلاق">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <video id="tlGiftVideoEl" controls playsinline preload="metadata"></video>
+        </div>
+    </div>`;
 }
 
 // ──────────────────────────────────────────────────────────
-// Envelope animation
+// Open experience (gift box)
 // ──────────────────────────────────────────────────────────
-function bindEnvelope() {
-    const wrapper = document.getElementById("tlGiftEnvelopeWrapper");
-    const btn = document.getElementById("tlGiftEnvelope");
-    if (!btn || !wrapper) return;
+function bindOpenExperience() {
+    const box = document.getElementById("tlGiftBox");
+    const btn = document.getElementById("tlGiftOpenBtn");
+    const cardEl = document.querySelector(".tl-gift-card");
+    const content = document.getElementById("tlGiftContent");
+    const stage = document.getElementById("tlGiftBoxStage");
+    if (!box || !cardEl || !content) return;
 
-    let opened = false;
-    const open = () => {
+    const openGift = async () => {
         if (opened) return;
         opened = true;
-        wrapper.classList.add("opened");
-        btn.disabled = true;
+
+        cardEl.dataset.giftOpened = "true";
+        content.setAttribute("aria-hidden", "false");
+
+        if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
+
+        // Start bg music — user gesture now allows it
+        await tryStartBgMusic();
+
+        // Trigger scroll reveal for first visible section
+        document.querySelectorAll(".tl-gift-content .tl-gift-section").forEach(s => {
+            if (s.getBoundingClientRect().top < window.innerHeight * 0.9) {
+                s.classList.add("tl-gift-revealed");
+            }
+        });
+
+        setTimeout(() => {
+            content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+        }, 500);
     };
-    btn.addEventListener("click", open);
-    btn.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+
+    box.addEventListener("click", openGift);
+    btn?.addEventListener("click", openGift);
+
+    cleanupFns.push(() => {
+        box.removeEventListener("click", openGift);
+        btn?.removeEventListener("click", openGift);
     });
+}
+
+function spawnHeartsBurst(container) {
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+        setTimeout(() => {
+            const h = document.createElement("span");
+            h.className = "tl-gift-heart-float";
+            h.textContent = "❤";
+            h.style.left = (20 + Math.random() * 60) + "%";
+            h.style.setProperty("--drift", (Math.random() * 140 - 70) + "px");
+            h.style.animationDuration = (2 + Math.random() * 1.4) + "s";
+            h.style.fontSize = (14 + Math.random() * 14) + "px";
+            container.appendChild(h);
+            setTimeout(() => h.remove(), 4200);
+        }, i * 60);
+    }
+}
+
+// ──────────────────────────────────────────────────────────
+// Background music
+// ──────────────────────────────────────────────────────────
+async function tryStartBgMusic() {
+    if (!bgMusicUrl) return;
+    const audio = document.getElementById("tlGiftBgAudio");
+    if (!audio) return;
+
+    if (audio.src !== bgMusicUrl) audio.src = bgMusicUrl;
+    audioManager.registerBackground(audio);
+
+    const ok = await audioManager.playBackground();
+    updateBgMusicUi(ok);
+}
+
+function bindBgMusic() {
+    if (!bgMusicUrl) return;
+    const audio = document.getElementById("tlGiftBgAudio");
+    const toggle = document.getElementById("tlGiftBgToggle");
+    const volume = document.getElementById("tlGiftBgVolume");
+    if (!audio || !toggle) return;
+
+    const onToggle = () => {
+        audioManager.toggleBackground();
+        updateBgMusicUi(!audio.paused);
+    };
+
+    const onVolume = (e) => {
+        const v = parseFloat(e.target.value);
+        if (Number.isFinite(v)) audio.volume = v;
+    };
+
+    const onPlay = () => updateBgMusicUi(true);
+    const onPause = () => updateBgMusicUi(false);
+
+    toggle.addEventListener("click", onToggle);
+    volume?.addEventListener("input", onVolume);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+
+    cleanupFns.push(() => {
+        toggle.removeEventListener("click", onToggle);
+        volume?.removeEventListener("input", onVolume);
+        audio.removeEventListener("play", onPlay);
+        audio.removeEventListener("pause", onPause);
+        try {
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
+        } catch {}
+    });
+}
+
+function updateBgMusicUi(isPlaying) {
+    const wrapper = document.getElementById("tlGiftBgMusic");
+    const toggle = document.getElementById("tlGiftBgToggle");
+    if (!wrapper) return;
+    wrapper.classList.toggle("tl-gift-bgmusic--playing", !!isPlaying);
+    toggle?.setAttribute("aria-pressed", isPlaying ? "true" : "false");
 }
 
 // ──────────────────────────────────────────────────────────
 // Gallery
 // ──────────────────────────────────────────────────────────
-function bindGallery(images) {
-    currentSlide = 0;
-    const slides  = document.querySelectorAll(".tl-gift-slide");
-    const thumbs  = document.querySelectorAll(".tl-gift-thumb");
-    const dots    = document.querySelectorAll(".tl-gift-dot");
-    const prevBtn = document.querySelector('.tl-gift-nav[data-nav="prev"]');
-    const nextBtn = document.querySelector('.tl-gift-nav[data-nav="next"]');
+function bindGallery() {
+    if (!giftImages.length) return;
+    const tiles = document.querySelectorAll(".tl-gift-gallery-tile");
+    tiles.forEach(tile => {
+        const handler = () => openLightbox(giftImages, parseInt(tile.dataset.index, 10) || 0);
+        tile.addEventListener("click", handler);
+        cleanupFns.push(() => tile.removeEventListener("click", handler));
+    });
+}
 
-    function goTo(idx) {
-        if (idx < 0) idx = 0;
-        if (idx >= images.length) idx = images.length - 1;
-        slides.forEach((s, i) => s.classList.toggle("active", i === idx));
-        thumbs.forEach((t, i) => t.classList.toggle("active", i === idx));
-        dots.forEach((d, i) => d.classList.toggle("active", i === idx));
-        currentSlide = idx;
+// ──────────────────────────────────────────────────────────
+// Video modal player
+// ──────────────────────────────────────────────────────────
+function bindVideos() {
+    if (!giftVideos.length) return;
+    const modal = document.getElementById("tlGiftVideoModal");
+    const video = document.getElementById("tlGiftVideoEl");
+    const closeBtn = document.getElementById("tlGiftVideoClose");
+    if (!modal || !video) return;
+
+    audioManager.registerForeground(video);
+
+    const openVideo = (idx) => {
+        const data = giftVideos[idx];
+        if (!data) return;
+        video.src = data.url;
+        modal.classList.add("tl-gift-active");
+        modal.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        video.play().catch(() => {});
+    };
+
+    const closeVideo = () => {
+        try {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        } catch {}
+        modal.classList.remove("tl-gift-active");
+        modal.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+    };
+
+    const tiles = document.querySelectorAll(".tl-gift-video-tile");
+    tiles.forEach(tile => {
+        const handler = () => openVideo(parseInt(tile.dataset.index, 10) || 0);
+        tile.addEventListener("click", handler);
+        cleanupFns.push(() => tile.removeEventListener("click", handler));
+    });
+
+    const onBackdrop = (e) => { if (e.target === modal) closeVideo(); };
+    const onKey = (e) => { if (e.key === "Escape" && modal.classList.contains("tl-gift-active")) closeVideo(); };
+
+    closeBtn?.addEventListener("click", closeVideo);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+
+    cleanupFns.push(() => {
+        closeVideo();
+        closeBtn?.removeEventListener("click", closeVideo);
+        modal.removeEventListener("click", onBackdrop);
+        document.removeEventListener("keydown", onKey);
+        audioManager.unregisterForeground(video);
+    });
+}
+
+// ──────────────────────────────────────────────────────────
+// Audio playlist
+// ──────────────────────────────────────────────────────────
+function bindAudioList() {
+    if (!audioTracks.length) return;
+
+    const audio = document.getElementById("tlGiftAudioEl");
+    const items = document.querySelectorAll(".tl-gift-playlist-item");
+    const playBtn = document.querySelector('[data-audio-ctrl="play"]');
+    const prevBtn = document.querySelector('[data-audio-ctrl="prev"]');
+    const nextBtn = document.querySelector('[data-audio-ctrl="next"]');
+    const bar = document.getElementById("tlGiftAudioBar");
+    const fill = document.getElementById("tlGiftAudioFill");
+    const curEl = document.getElementById("tlGiftAudioCurrent");
+    const durEl = document.getElementById("tlGiftAudioDuration");
+    if (!audio) return;
+
+    let currentIndex = -1;
+
+    const fmt = (s) => {
+        if (!Number.isFinite(s) || s < 0) return "0:00";
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return `${m}:${sec.toString().padStart(2, "0")}`;
+    };
+
+    const setActive = (idx) => {
+        currentIndex = idx;
+        items.forEach((el, i) => el.classList.toggle("tl-gift-track-active", i === idx));
+    };
+
+    const updatePlayIcon = () => {
+        if (!playBtn) return;
+        playBtn.innerHTML = audio.paused
+            ? '<i class="fa-solid fa-play"></i>'
+            : '<i class="fa-solid fa-pause"></i>';
+    };
+
+    const loadTrack = async (idx, autoplay = true) => {
+        if (idx < 0) idx = audioTracks.length - 1;
+        if (idx >= audioTracks.length) idx = 0;
+        const track = audioTracks[idx];
+        if (!track) return;
+
+        audio._tlSwitching = true;
+        audio.src = track.url;
+        setActive(idx);
+
+        if (autoplay) {
+            try { await audio.play(); } catch {}
+        }
+        setTimeout(() => { audio._tlSwitching = false; }, 300);
+    };
+
+    audioManager.registerForeground(audio);
+
+    // Listener refs (for cleanup)
+    const onTimeUpdate = () => {
+        if (fill && Number.isFinite(audio.duration) && audio.duration > 0) {
+            fill.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
+        }
+        if (curEl) curEl.textContent = fmt(audio.currentTime);
+    };
+    const onLoadedMeta = () => {
+        if (durEl) durEl.textContent = fmt(audio.duration);
+    };
+    const onPlay = updatePlayIcon;
+    const onPause = updatePlayIcon;
+    const onEnded = () => {
+        if (currentIndex < audioTracks.length - 1) {
+            audio._tlSwitching = true;
+            loadTrack(currentIndex + 1, true);
+        }
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", onLoadedMeta);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+
+    // Track clicks
+    items.forEach((item, i) => {
+        const handler = () => {
+            if (i === currentIndex) {
+                if (audio.paused) audio.play().catch(() => {});
+                else audio.pause();
+            } else {
+                loadTrack(i, true);
+            }
+        };
+        item.addEventListener("click", handler);
+        cleanupFns.push(() => item.removeEventListener("click", handler));
+    });
+
+    // Controls
+    const onPlayBtn = () => {
+        if (currentIndex < 0) return loadTrack(0, true);
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
+    };
+    const onPrev = () => loadTrack(currentIndex - 1, true);
+    const onNext = () => loadTrack(currentIndex + 1, true);
+
+    playBtn?.addEventListener("click", onPlayBtn);
+    prevBtn?.addEventListener("click", onPrev);
+    nextBtn?.addEventListener("click", onNext);
+
+    const onBarClick = (e) => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const rect = bar.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        audio.currentTime = pct * audio.duration;
+    };
+    bar?.addEventListener("click", onBarClick);
+
+    cleanupFns.push(() => {
+        playBtn?.removeEventListener("click", onPlayBtn);
+        prevBtn?.removeEventListener("click", onPrev);
+        nextBtn?.removeEventListener("click", onNext);
+        bar?.removeEventListener("click", onBarClick);
+        audio.removeEventListener("timeupdate", onTimeUpdate);
+        audio.removeEventListener("loadedmetadata", onLoadedMeta);
+        audio.removeEventListener("play", onPlay);
+        audio.removeEventListener("pause", onPause);
+        audio.removeEventListener("ended", onEnded);
+        try {
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
+        } catch {}
+        audioManager.unregisterForeground(audio);
+    });
+}
+
+// ──────────────────────────────────────────────────────────
+// Scroll reveal
+// ──────────────────────────────────────────────────────────
+function setupScrollReveal() {
+    const sections = document.querySelectorAll(".tl-gift-content .tl-gift-section");
+    if (!sections.length) return;
+
+    if (reduceMotion()) {
+        sections.forEach(s => s.classList.add("tl-gift-revealed"));
+        return;
     }
 
-    prevBtn?.addEventListener("click", () => goTo(currentSlide - 1));
-    nextBtn?.addEventListener("click", () => goTo(currentSlide + 1));
-    thumbs.forEach(t => t.addEventListener("click", () => goTo(+t.dataset.thumb)));
-    dots.forEach(d => d.addEventListener("click", () => goTo(+d.dataset.dot)));
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+            if (e.isIntersecting) {
+                e.target.classList.add("tl-gift-revealed");
+                io.unobserve(e.target);
+            }
+        });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
 
-    slides.forEach((s, i) => {
-        s.querySelector("img")?.addEventListener("click", () => openLightbox(images, i));
+    sections.forEach(s => {
+        s.classList.add("tl-gift-reveal");
+        io.observe(s);
     });
 
-    // Touch
-    let sx = 0;
-    const vp = document.querySelector(".tl-gift-viewport");
-    vp?.addEventListener("touchstart", e => { sx = e.changedTouches[0].screenX; }, { passive: true });
-    vp?.addEventListener("touchend", e => {
-        const d = sx - e.changedTouches[0].screenX;
-        if (Math.abs(d) >= 50) goTo(d > 0 ? currentSlide + 1 : currentSlide - 1);
-    });
+    cleanupFns.push(() => io.disconnect());
 }
