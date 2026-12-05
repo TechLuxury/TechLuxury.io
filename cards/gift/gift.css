@@ -467,6 +467,7 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* Moving track */
+/* Moving track */
 .tl-gift-carousel-track {
     display: flex;
     flex-direction: row;
@@ -475,7 +476,7 @@ body:has(.tl-gift-card) #lightbox img {
     direction: ltr;
     width: max-content;
     will-change: transform;
-    opacity: 1;
+    opacity: 1 !important; /* ✅ إجبار الكاروسيل على الظهور */
     transition: transform 0.55s cubic-bezier(.22, .8, .2, 1);
 }
 
