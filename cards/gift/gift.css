@@ -422,122 +422,145 @@ body:has(.tl-gift-card) #lightbox img {
     max-width: 62ch;
 }
 
-/* ────────────────────────────────────────────────────────────
-   🖼 Gallery — Full-Screen Cinematic Flip Cards Carousel
-   Clean UI: no headings, no counters, no dots, no arrows.
-   Swipe to navigate · Tap active card to flip · Only visual controls
-   ──────────────────────────────────────────────────────────── */
+/* ============================================================
+   🖼 GIFT GALLERY — Premium Large 3D Carousel
+   ============================================================ */
+
 .tl-gift-section--gallery {
-    margin: 1.5rem 0;
+    margin: 2rem 0;
+    width: 100%;
 }
 
-/* Carousel frame — sized to keep a controlled peek on each side */
+/* Main carousel */
 .tl-gift-carousel {
-    --card-w: clamp(260px, 82vw, 440px);
-    --card-h: calc(var(--card-w) * 4 / 3);
-    --card-gap: clamp(12px, 3vw, 22px);
+    --card-w: clamp(300px, 48vw, 500px);
+    --card-h: min(calc(var(--card-w) * 1.3333), 72svh);
+    --card-gap: clamp(12px, 2.5vw, 20px);
+
     position: relative;
     width: 100%;
-    max-width: min(100%, calc(var(--card-w) + 120px));
+    max-width: calc(var(--card-w) + 100px);
     height: var(--card-h);
     margin: 0 auto;
     overflow: hidden;
+    isolation: isolate;
 }
 
+/* Viewport */
 .tl-gift-carousel-viewport {
+    position: relative;
     width: 100%;
     height: 100%;
     overflow: hidden;
-    position: relative;
+    overscroll-behavior-x: contain;
     touch-action: pan-y;
     cursor: grab;
     -webkit-tap-highlight-color: transparent;
-}
-
-.tl-gift-carousel-track.is-dragging ~ .tl-gift-carousel-viewport,
-.tl-gift-carousel-viewport:has(.tl-gift-carousel-track.is-dragging) {
-    cursor: grabbing;
-}
-
-.tl-gift-carousel-track {
-    display: flex;
-    column-gap: var(--card-gap);
-    height: 100%;
-    direction: ltr;                 /* حسابات translate ثابتة */
-    will-change: transform;
-    transition: transform 0.5s cubic-bezier(.22, .8, .2, 1);
-    opacity: 0;
-}
-
-.tl-gift-carousel-track.is-ready {
-    opacity: 1;
-    transition:
-        transform 0.5s cubic-bezier(.22, .8, .2, 1),
-        opacity 0.35s ease;
-}
-
-.tl-gift-carousel-track.is-dragging {
-    transition: none;
-}
-
-/* ── Flip card shell ──────────────────────────────────── */
-.tl-gift-flip-card {
-    flex: 0 0 auto;
-    width: var(--card-w);
-    height: var(--card-h);
-    perspective: 1400px;
-    border-radius: 22px;
-    box-shadow: 0 20px 46px rgba(61, 44, 51, 0.12);
-    opacity: 0.55;
-    transform: scale(0.92);
-    transition:
-        transform 0.45s cubic-bezier(.22, .8, .2, 1),
-        opacity 0.4s ease,
-        box-shadow 0.4s ease;
-    direction: rtl;
-    outline: none;
-    pointer-events: none;           /* لا تفاعل إلا على البطاقة النشطة */
     user-select: none;
     -webkit-user-select: none;
 }
 
-.tl-gift-flip-card.is-adjacent { opacity: 0.8; }
+.tl-gift-carousel-viewport:has(
+    .tl-gift-carousel-track.is-dragging
+) {
+    cursor: grabbing;
+}
+
+/* Moving track */
+.tl-gift-carousel-track {
+    display: flex;
+    flex-direction: row;
+    column-gap: var(--card-gap);
+    height: 100%;
+    direction: ltr;
+    width: max-content;
+    will-change: transform;
+    opacity: 0;
+    transition: transform 0.55s cubic-bezier(.22, .8, .2, 1);
+}
+
+.tl-gift-carousel-track.is-ready {
+    opacity: 1;
+}
+
+.tl-gift-carousel-track.is-dragging {
+    transition: none !important;
+}
+
+/* Individual cards */
+.tl-gift-flip-card {
+    position: relative;
+    flex: 0 0 var(--card-w);
+    width: var(--card-w);
+    height: var(--card-h);
+
+    perspective: 1600px;
+    border-radius: 22px;
+
+    box-shadow: 0 18px 48px rgba(61, 44, 51, 0.13);
+
+    opacity: 0.48;
+    transform: scale(.94);
+
+    transition:
+        transform .5s cubic-bezier(.22, .8, .2, 1),
+        opacity .45s ease,
+        box-shadow .45s ease;
+
+    direction: rtl;
+    outline: none;
+    pointer-events: none;
+
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.tl-gift-flip-card.is-adjacent {
+    opacity: .78;
+    transform: scale(.96);
+}
 
 .tl-gift-flip-card.is-active {
     opacity: 1;
     transform: scale(1);
-    box-shadow: 0 24px 60px rgba(61, 44, 51, 0.20);
-    cursor: pointer;
+
+    box-shadow:
+        0 25px 65px rgba(61, 44, 51, .20),
+        0 5px 18px rgba(201, 97, 122, .08);
+
     pointer-events: auto;
+    cursor: pointer;
 }
 
-.tl-gift-flip-card:focus-visible {
-    outline: 2px solid var(--tl-red);
-    outline-offset: 4px;
-}
-
-/* Inner rotator */
+/* 3D flip */
 .tl-gift-flip-inner {
     position: relative;
     width: 100%;
     height: 100%;
+
     transform-style: preserve-3d;
-    transition: transform 0.75s cubic-bezier(.2, .8, .2, 1);
+    -webkit-transform-style: preserve-3d;
+
+    transition: transform .75s cubic-bezier(.2, .8, .2, 1);
 }
 
 .tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-inner {
     transform: rotateY(180deg);
 }
 
-/* Faces */
+/* Front and back */
 .tl-gift-flip-face {
     position: absolute;
     inset: 0;
+
+    width: 100%;
+    height: 100%;
+
     border-radius: 22px;
     overflow: hidden;
+
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    transform: translateZ(0);
 }
 
 .tl-gift-flip-front {
@@ -545,104 +568,150 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 .tl-gift-flip-front img {
+    display: block;
     width: 100%;
     height: 100%;
+
     object-fit: cover;
-    display: block;
-    -webkit-user-drag: none;
-    user-select: none;
+    object-position: center;
+
     pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
-/* Back face — romantic gradient */
+/* Back face */
 .tl-gift-flip-back {
     transform: rotateY(180deg);
+
     background:
-        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.28), transparent 55%),
-        linear-gradient(135deg, #FCD3DD 0%, #F4A6B8 40%, #C9617A 100%);
+        radial-gradient(
+            circle at 20% 20%,
+            rgba(255,255,255,.28),
+            transparent 55%
+        ),
+        linear-gradient(
+            145deg,
+            #FCD3DD 0%,
+            #F4A6B8 42%,
+            #C9617A 100%
+        );
+
     color: #fff;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1.75rem;
+
+    padding: 2rem;
 }
 
+/* Back decoration */
 .tl-gift-flip-back::before,
 .tl-gift-flip-back::after {
     content: "";
     position: absolute;
     width: 44px;
     height: 44px;
-    border-color: rgba(255, 255, 255, 0.55);
+    border-color: rgba(255,255,255,.55);
     pointer-events: none;
 }
 
 .tl-gift-flip-back::before {
-    top: 16px; right: 16px;
+    top: 16px;
+    right: 16px;
     border-top: 1.5px solid;
     border-right: 1.5px solid;
     border-top-right-radius: 12px;
 }
 
 .tl-gift-flip-back::after {
-    bottom: 16px; left: 16px;
+    bottom: 16px;
+    left: 16px;
     border-bottom: 1.5px solid;
     border-left: 1.5px solid;
     border-bottom-left-radius: 12px;
 }
 
 .tl-gift-flip-back-inner {
+    position: relative;
+    z-index: 2;
+
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+
     text-align: center;
-    gap: 0.75rem;
+    gap: .75rem;
     max-width: 92%;
-    position: relative;
-    z-index: 2;
 }
 
 .tl-gift-flip-quote {
     font-family: "Amiri", serif;
     font-size: 2.6rem;
-    line-height: 0.8;
-    color: rgba(255, 255, 255, 0.55);
+    line-height: .8;
+    color: rgba(255,255,255,.55);
     font-weight: 700;
 }
 
-.tl-gift-flip-quote--close { align-self: flex-end; }
+.tl-gift-flip-quote--close {
+    align-self: flex-end;
+}
 
 .tl-gift-flip-caption {
     margin: 0;
     font-family: "Amiri", "Tajawal", serif;
-    font-size: clamp(1rem, 2.4vw, 1.18rem);
+    font-size: clamp(1rem, 2.4vw, 1.2rem);
     font-weight: 600;
     line-height: 1.9;
     color: #fff;
-    text-shadow: 0 2px 8px rgba(168, 65, 90, 0.35);
+    text-shadow: 0 2px 8px rgba(168,65,90,.35);
     word-break: break-word;
 }
 
-/* ── Mobile tuning ────────────────────────────────────── */
+/* ============================================================
+   📱 MOBILE — Larger image, controlled next-image preview
+   ============================================================ */
+
 @media (max-width: 640px) {
+
     .tl-gift-carousel {
-        --card-w: clamp(240px, 84vw, 380px);
-        --card-gap: 14px;
+        --card-w: clamp(260px, 88vw, 420px);
+        --card-h: min(calc(var(--card-w) * 1.3333), 70svh);
+        --card-gap: 12px;
+
+        width: 100%;
         max-width: 100%;
     }
-    .tl-gift-flip-card { border-radius: 20px; }
-    .tl-gift-flip-face { border-radius: 20px; }
-    .tl-gift-flip-caption { font-size: 0.95rem; }
-    .tl-gift-flip-back { padding: 1.25rem; }
+
+    .tl-gift-flip-card,
+    .tl-gift-flip-face {
+        border-radius: 20px;
+    }
+
+    .tl-gift-flip-back {
+        padding: 1.25rem;
+    }
+
+    .tl-gift-flip-caption {
+        font-size: 1rem;
+    }
 }
 
-/* ── Reduced motion ───────────────────────────────────── */
+/* Short screens */
+@media (max-height: 600px) {
+    .tl-gift-carousel {
+        --card-h: 78svh;
+    }
+}
+
+/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
     .tl-gift-flip-inner,
     .tl-gift-carousel-track,
     .tl-gift-flip-card {
-        transition-duration: 0.001ms !important;
+        transition-duration: .001ms !important;
     }
 }
 
