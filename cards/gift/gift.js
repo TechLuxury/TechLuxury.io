@@ -1,7 +1,5 @@
 // ============================================================
 // 🎁 Gift Card — Interactive Digital Gift Experience
-// Self-contained (no external media-controller dependency)
-// Isolated (.tl-gift-*) — does not affect other card types.
 // ============================================================
 
 import {
@@ -214,6 +212,7 @@ function cleanupPrevious() {
     document.body.style.overflow = "";
     giftImages = []; giftImageCaptions = []; carouselSuppressClickUntil = 0;
     giftVideos = []; audioTracks = []; bgMusicUrl = null; opened = false;
+    window._giftCarouselCtl = null;
 }
 
 // ──────────────────────────────────────────────────────────
@@ -283,8 +282,10 @@ function buildGallery() {
             </div>
         </article>
     `).join("");
+    
+    // ✅ إضافة كلاس tl-gift-revealed لمنع اختفاء القسم
     return `
-    <section class="tl-gift-section tl-gift-section--gallery">
+    <section class="tl-gift-section tl-gift-section--gallery tl-gift-reveal tl-gift-revealed">
         <div class="tl-gift-carousel${n > 1 ? "" : " is-single"}" id="tlGiftCarousel">
             <div class="tl-gift-carousel-viewport" id="tlGiftCarouselViewport">
                 <div class="tl-gift-carousel-track" id="tlGiftCarouselTrack">${cards}</div>
@@ -390,8 +391,10 @@ function bindOpenExperience() {
         if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
         await tryStartBgMusic();
 
-        // ✅ إجبار الكاروسيل على القياس فور ظهوره
-        window.dispatchEvent(new Event('resize'));
+        // ✅ إجبار الكاروسيل على القياس بعد أن يتم بناء الـ DOM
+        setTimeout(() => {
+            if (window._giftCarouselCtl) window._giftCarouselCtl.resize();
+        }, 150);
 
         const sections = content.querySelectorAll(".tl-gift-section");
         sections.forEach((s, i) => {
@@ -482,7 +485,10 @@ function updateBgMusicUi(isPlaying) {
 function bindGallery() {
     if (!giftImages.length) return;
     const carouselCtl = setupCarousel();
-    if (carouselCtl) cleanupFns.push(() => carouselCtl.destroy());
+    if (carouselCtl) {
+        cleanupFns.push(() => carouselCtl.destroy());
+        window._giftCarouselCtl = carouselCtl; // ✅ تخزين المتحكم عالمياً للوصول إليه عند فتح الهدية
+    }
 
     const cards = document.querySelectorAll(".tl-gift-flip-card");
     cards.forEach((card) => {
@@ -642,7 +648,7 @@ function setupScrollReveal() {
 }
 
 // ──────────────────────────────────────────────────────────
-// Setup Carousel (Moved to bottom to ensure hoisting)
+// Setup Carousel 
 // ──────────────────────────────────────────────────────────
 function setupCarousel() {
     const viewport = document.getElementById("tlGiftCarouselViewport");
@@ -674,9 +680,7 @@ function setupCarousel() {
         firstPosition = positions[0];
         lastPosition = positions[positions.length - 1];
 
-        step = positions.length > 1
-            ? positions[1] - positions[0]
-            : cardWidth;
+        step = positions.length > 1 ? positions[1] - positions[0] : cardWidth;
 
         maxTranslate = centerOffset - firstPosition;
         minTranslate = centerOffset - lastPosition;
@@ -695,11 +699,9 @@ function setupCarousel() {
 
     function applyTransform(immediate = false) {
         const target = getTargetTranslate(activeIndex);
-
         if (immediate) {
             track.style.transition = "none";
             track.style.transform = `translate3d(${target}px, 0, 0)`;
-
             requestAnimationFrame(() => {
                 if (!destroyed) track.style.transition = "";
             });
@@ -720,57 +722,39 @@ function setupCarousel() {
     function goTo(index, immediate = false) {
         const clamped = Math.max(0, Math.min(cards.length - 1, index));
         const changed = clamped !== activeIndex;
-
         if (changed) {
             cards.forEach(card => {
                 card.dataset.flipped = "false";
                 card.setAttribute("aria-pressed", "false");
                 card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
             });
-
             activeIndex = clamped;
             updateUI();
         }
-
         applyTransform(immediate);
     }
 
     function tryInit() {
         if (destroyed) return;
         if (!measure()) {
-            // ✅ إعادة المحاولة فوراً في الإطار التالي بدلاً من الانتظار 100 مللي ثانية
-            requestAnimationFrame(tryInit);
+            setTimeout(tryInit, 50); // ✅ إعادة المحاولة بشكل آمن
             return;
         }
-
         ready = true;
         applyTransform(true);
         updateUI();
         track.classList.add("is-ready");
     }
 
-    let dragging = false;
-    let moved = false;
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let startTranslate = 0;
-    let pointerId = null;
+    let dragging = false, moved = false, startX = 0, startY = 0, startTime = 0, startTranslate = 0, pointerId = null;
 
     function readTranslate() {
         const transform = getComputedStyle(track).transform;
         if (!transform || transform === "none") return 0;
-
         const matrix3d = transform.match(/matrix3d\(([^)]+)\)/);
-        if (matrix3d) {
-            return parseFloat(matrix3d[1].split(",")[12]) || 0;
-        }
-
+        if (matrix3d) return parseFloat(matrix3d[1].split(",")[12]) || 0;
         const matrix2d = transform.match(/matrix\(([^)]+)\)/);
-        if (matrix2d) {
-            return parseFloat(matrix2d[1].split(",")[4]) || 0;
-        }
-
+        if (matrix2d) return parseFloat(matrix2d[1].split(",")[4]) || 0;
         return 0;
     }
 
@@ -778,84 +762,42 @@ function setupCarousel() {
         if (isSingle || !ready) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (e.isPrimary === false) return;
-
-        dragging = true;
-        moved = false;
-        pointerId = e.pointerId;
-        startX = e.clientX;
-        startY = e.clientY;
-        startTime = Date.now();
-        startTranslate = readTranslate();
+        dragging = true; moved = false; pointerId = e.pointerId;
+        startX = e.clientX; startY = e.clientY; startTime = Date.now(); startTranslate = readTranslate();
         track.classList.add("is-dragging");
     }
 
     function onPointerMove(e) {
-        if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-
+        if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+        const dx = e.clientX - startX; const dy = e.clientY - startY;
         if (!moved && Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dy) > 10) {
-            dragging = false;
-            pointerId = null;
-            track.classList.remove("is-dragging");
-            track.style.transition = "";
-            applyTransform(false);
-            return;
+            dragging = false; pointerId = null; track.classList.remove("is-dragging"); track.style.transition = "";
+            applyTransform(false); return;
         }
-
-        if (!moved && Math.abs(dx) > 6) {
-            moved = true;
-        }
-
+        if (!moved && Math.abs(dx) > 6) moved = true;
         if (moved) {
             track.style.transition = "none";
-            const newTranslate = clampTranslate(startTranslate + dx);
-            track.style.transform = `translate3d(${newTranslate}px, 0, 0)`;
+            track.style.transform = `translate3d(${clampTranslate(startTranslate + dx)}px, 0, 0)`;
         }
     }
 
     function onPointerUp(e) {
-        if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-
-        const wasMoved = moved;
-        const dx = e.clientX - startX;
-        const elapsed = Math.max(1, Date.now() - startTime);
-
-        dragging = false;
-        moved = false;
-        pointerId = null;
-        track.classList.remove("is-dragging");
-        track.style.transition = "";
-
+        if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+        const wasMoved = moved; const dx = e.clientX - startX; const elapsed = Math.max(1, Date.now() - startTime);
+        dragging = false; moved = false; pointerId = null;
+        track.classList.remove("is-dragging"); track.style.transition = "";
         if (!wasMoved) return;
-
         carouselSuppressClickUntil = Date.now() + 250;
-
-        const velocity = Math.abs(dx) / elapsed;
-        const threshold = Math.max(50, cardWidth * 0.16);
-        const strongEnough = Math.abs(dx) > threshold || velocity > 0.45;
-
+        const strongEnough = Math.abs(dx) > Math.max(50, cardWidth * 0.16) || (Math.abs(dx) / elapsed) > 0.45;
         let targetIndex = activeIndex;
-        if (strongEnough) {
-            targetIndex += dx > 0 ? -1 : 1;
-        }
-
-        targetIndex = Math.max(0, Math.min(cards.length - 1, targetIndex));
-        goTo(targetIndex);
+        if (strongEnough) targetIndex += dx > 0 ? -1 : 1;
+        goTo(Math.max(0, Math.min(cards.length - 1, targetIndex)));
     }
 
-    function onPointerCancel(e) {
+    function onPointerCancel() {
         if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-
-        dragging = false;
-        moved = false;
-        pointerId = null;
-        track.classList.remove("is-dragging");
-        track.style.transition = "";
+        dragging = false; moved = false; pointerId = null;
+        track.classList.remove("is-dragging"); track.style.transition = "";
         applyTransform(false);
     }
 
@@ -866,30 +808,24 @@ function setupCarousel() {
         document.addEventListener("pointercancel", onPointerCancel);
     }
 
-    function onResize() {
-        if (!measure()) return;
-        ready = true;
-        applyTransform(true);
-        track.classList.add("is-ready");
-    }
-
+    function onResize() { if (!measure()) return; ready = true; applyTransform(true); track.classList.add("is-ready"); }
     window.addEventListener("resize", onResize);
 
     const ro = new ResizeObserver(() => {
         if (!viewport.clientWidth) return;
-        if (!ready) {
-            tryInit();
-        } else {
-            measure();
-            applyTransform(true);
-        }
+        if (!ready) tryInit(); else { measure(); applyTransform(true); }
     });
-
     ro.observe(viewport);
     requestAnimationFrame(tryInit);
 
     return {
         goTo,
+        resize: () => {
+            if (!measure()) return;
+            ready = true;
+            applyTransform(true);
+            track.classList.add("is-ready");
+        },
         destroy: () => {
             destroyed = true;
             viewport.removeEventListener("pointerdown", onPointerDown);
