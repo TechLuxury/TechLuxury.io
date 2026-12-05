@@ -266,11 +266,12 @@ function buildMessage(message) {
 
 function buildGallery() {
     const n = giftImages.length;
+    // ✅ إضافة onerror لمعرفة ما إذا كانت الصورة مكسورة
     const cards = giftImages.map((url, i) => `
         <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}" data-index="${i}" data-flipped="false" tabindex="${i === 0 ? "0" : "-1"}" role="button" aria-pressed="false" aria-label="صورة ${i + 1}">
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
-                    <img src="${url}" alt="صورة ${i + 1}" loading="${i < 3 ? "eager" : "lazy"}" draggable="false">
+                    <img src="${url}" alt="صورة ${i + 1}" loading="eager" draggable="false" onerror="this.style.display='none'; this.parentElement.innerHTML += '<div style=\'display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; color:#C9617A; font-size:1rem;\'><i class=\'fa-solid fa-image-slash\' style=\'font-size:2rem; margin-bottom:10px;\'></i>تعذر تحميل الصورة</div>';">
                 </div>
                 <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
                     <div class="tl-gift-flip-back-inner">
@@ -283,7 +284,6 @@ function buildGallery() {
         </article>
     `).join("");
     
-    // ✅ إضافة كلاس tl-gift-revealed لمنع اختفاء القسم
     return `
     <section class="tl-gift-section tl-gift-section--gallery tl-gift-reveal tl-gift-revealed">
         <div class="tl-gift-carousel${n > 1 ? "" : " is-single"}" id="tlGiftCarousel">
@@ -391,7 +391,6 @@ function bindOpenExperience() {
         if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
         await tryStartBgMusic();
 
-        // ✅ إجبار الكاروسيل على القياس بعد أن يتم بناء الـ DOM
         setTimeout(() => {
             if (window._giftCarouselCtl) window._giftCarouselCtl.resize();
         }, 150);
@@ -487,7 +486,7 @@ function bindGallery() {
     const carouselCtl = setupCarousel();
     if (carouselCtl) {
         cleanupFns.push(() => carouselCtl.destroy());
-        window._giftCarouselCtl = carouselCtl; // ✅ تخزين المتحكم عالمياً للوصول إليه عند فتح الهدية
+        window._giftCarouselCtl = carouselCtl;
     }
 
     const cards = document.querySelectorAll(".tl-gift-flip-card");
@@ -692,7 +691,9 @@ function setupCarousel() {
         return Math.max(minTranslate, Math.min(maxTranslate, value));
     }
 
+    // ✅ الحماية: إذا فشل حساب المكان، اعرض الصورة على اليسار
     function getTargetTranslate(index) {
+        if (centerOffset === 0 || !cards[index]) return 0;
         const position = cards[index].offsetLeft - track.offsetLeft;
         return clampTranslate(centerOffset - position);
     }
@@ -737,7 +738,7 @@ function setupCarousel() {
     function tryInit() {
         if (destroyed) return;
         if (!measure()) {
-            setTimeout(tryInit, 50); // ✅ إعادة المحاولة بشكل آمن
+            setTimeout(tryInit, 50);
             return;
         }
         ready = true;
