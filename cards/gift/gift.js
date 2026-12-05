@@ -109,11 +109,26 @@ const audioManager = (() => {
 // Local state
 // ──────────────────────────────────────────────────────────
 let giftImages = [];
+let giftImageCaptions = [];
 let giftVideos = [];
 let audioTracks = [];
 let bgMusicUrl = null;
 let opened = false;
 let cleanupFns = [];
+
+const DEFAULT_CAPTIONS = [
+    "لحظات لا تُنسى… محفوظة إلى الأبد.",
+    "ابتسامة تبقى في القلب مهما طال الزمن.",
+    "هنا كان الحب أوضح ما يكون.",
+    "ذكرى صغيرة… أثرها لا يزول.",
+    "بين طيّات هذه الصورة، نبض قلب.",
+    "لحظة نادرة… تستحق أن تُروى.",
+    "كل التفاصيل هنا قالت: كنّا سعداء.",
+    "وما زالت الحكاية تُروى من جديد."
+];
+
+// علم مشترك بين الكاروسيل والبطاقات لتفادي تعارض السحب مع النقر
+let carouselSuppressClickUntil = 0;
 
 const reduceMotion = () =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -154,7 +169,22 @@ export async function render(card, cardId, key) {
             loadEncryptedImage(img, state.currentEncryptionKey).catch(() => null)
         )
     );
-    giftImages = imageResults.filter(Boolean);
+    giftImages = [];
+    giftImageCaptions = [];
+    imageResults.forEach((url, i) => {
+        if (!url) return;
+        giftImages.push(url);
+        const raw = imageSrc[i];
+        let caption = "";
+        if (raw && typeof raw === "object") {
+            caption = raw.caption || raw.message || "";
+        }
+        if (!caption) {
+            const idx = giftImages.length - 1;
+            caption = DEFAULT_CAPTIONS[idx % DEFAULT_CAPTIONS.length];
+        }
+        giftImageCaptions.push(caption);
+    });
 
     // ── Videos: new array (card.videos) + legacy single (card.video) ──
     const videoSrc = (Array.isArray(card.videos) && card.videos.length)
@@ -225,6 +255,8 @@ function cleanupPrevious() {
     audioManager.destroy();
     document.body.style.overflow = "";
     giftImages = [];
+    giftImageCaptions = [];
+    carouselSuppressClickUntil = 0;
     giftVideos = [];
     audioTracks = [];
     bgMusicUrl = null;
@@ -294,24 +326,84 @@ function buildMessage(message) {
 }
 
 function buildGallery() {
+    const n = giftImages.length;
+    const multi = n > 1;
+
+    const cards = giftImages.map((url, i) => `
+        <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}"
+                 data-index="${i}"
+                 data-flipped="false"
+                 tabindex="0"
+                 role="group"
+                 aria-label="صورة ${i + 1} من ${n}">
+            <div class="tl-gift-flip-inner">
+                <div class="tl-gift-flip-face tl-gift-flip-front">
+                    <img src="${url}" alt="صورة ${i + 1}"
+                         loading="${i < 3 ? "eager" : "lazy"}"
+                         draggable="false">
+                    <span class="tl-gift-flip-hint" aria-hidden="true">
+                        <i class="fa-solid fa-rotate"></i>
+                        <span>اضغط للقلب</span>
+                    </span>
+                    <button type="button" class="tl-gift-flip-zoom"
+                            aria-label="عرض الصورة بحجم كامل">
+                        <i class="fa-solid fa-expand"></i>
+                    </button>
+                </div>
+                <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
+                    <div class="tl-gift-flip-back-inner">
+                        <span class="tl-gift-flip-quote">❝</span>
+                        <p class="tl-gift-flip-caption">${escapeHtml(giftImageCaptions[i] || "")}</p>
+                        <span class="tl-gift-flip-quote tl-gift-flip-quote--close">❞</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+    `).join("");
+
     return `
-    <section class="tl-gift-section">
+    <section class="tl-gift-section tl-gift-section--gallery">
         <div class="tl-gift-section-head">
             <h3 class="tl-gift-section-title">
-                <i class="fa-solid fa-images"></i> ألبوم الصور (${giftImages.length})
+                <i class="fa-solid fa-images"></i> ألبوم الصور (${n})
             </h3>
+            ${multi ? `
+                <span class="tl-gift-carousel-counter">
+                    <span id="tlGiftCarouselCurrent">1</span>
+                    <span class="tl-gift-carousel-counter-sep">/</span>
+                    <span>${n}</span>
+                </span>
+            ` : ""}
         </div>
-        <div class="tl-gift-gallery" id="tlGiftGallery">
-            ${giftImages.map((url, i) => `
-                <button type="button" class="tl-gift-gallery-tile" data-index="${i}" style="--i:${i}">
-                    <img src="${url}" alt="صورة ${i + 1}"
-                         loading="${i < 4 ? "eager" : "lazy"}" draggable="false">
-                    <span class="tl-gift-gallery-tile-overlay" aria-hidden="true">
-                        <i class="fa-solid fa-magnifying-glass-plus"></i>
-                    </span>
+
+        <div class="tl-gift-carousel${multi ? "" : " is-single"}" id="tlGiftCarousel">
+            <div class="tl-gift-carousel-viewport" id="tlGiftCarouselViewport">
+                <div class="tl-gift-carousel-track" id="tlGiftCarouselTrack">
+                    ${cards}
+                </div>
+            </div>
+            ${multi ? `
+                <button type="button" class="tl-gift-carousel-arrow prev"
+                        id="tlGiftCarouselPrev" aria-label="السابق" disabled>
+                    <i class="fa-solid fa-chevron-right"></i>
                 </button>
-            `).join("")}
+                <button type="button" class="tl-gift-carousel-arrow next"
+                        id="tlGiftCarouselNext" aria-label="التالي">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+            ` : ""}
         </div>
+
+        ${multi ? `
+            <div class="tl-gift-carousel-dots" id="tlGiftCarouselDots">
+                ${giftImages.map((_, i) => `
+                    <button type="button"
+                            class="tl-gift-carousel-dot${i === 0 ? " is-active" : ""}"
+                            data-dot="${i}"
+                            aria-label="اذهب للصورة ${i + 1}"></button>
+                `).join("")}
+            </div>
+        ` : ""}
     </section>`;
 }
 
@@ -570,16 +662,246 @@ function updateBgMusicUi(isPlaying) {
 }
 
 // ──────────────────────────────────────────────────────────
-// Gallery
+// Gallery & Carousel
 // ──────────────────────────────────────────────────────────
 function bindGallery() {
     if (!giftImages.length) return;
-    const tiles = document.querySelectorAll(".tl-gift-gallery-tile");
-    tiles.forEach(tile => {
-        const handler = () => openLightbox(giftImages, parseInt(tile.dataset.index, 10) || 0);
-        tile.addEventListener("click", handler);
-        cleanupFns.push(() => tile.removeEventListener("click", handler));
+
+    const carouselCtl = setupCarousel();
+    if (carouselCtl) cleanupFns.push(() => carouselCtl.destroy());
+
+    const cards = document.querySelectorAll(".tl-gift-flip-card");
+    cards.forEach((card, i) => {
+        const onCardClick = (e) => {
+            if (Date.now() < carouselSuppressClickUntil) return;
+            if (e.target.closest(".tl-gift-flip-zoom")) return;
+
+            if (!card.classList.contains("is-active")) {
+                carouselCtl?.goTo(i);
+                return;
+            }
+            const flipped = card.dataset.flipped === "true";
+            card.dataset.flipped = flipped ? "false" : "true";
+        };
+
+        const onKey = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                if (e.target.closest(".tl-gift-flip-zoom")) return;
+                e.preventDefault();
+                onCardClick(e);
+            }
+        };
+
+        const zoomBtn = card.querySelector(".tl-gift-flip-zoom");
+        const onZoom = (e) => {
+            e.stopPropagation();
+            if (Date.now() < carouselSuppressClickUntil) return;
+            openLightbox(giftImages, i);
+        };
+
+        card.addEventListener("click", onCardClick);
+        card.addEventListener("keydown", onKey);
+        zoomBtn?.addEventListener("click", onZoom);
+
+        cleanupFns.push(() => {
+            card.removeEventListener("click", onCardClick);
+            card.removeEventListener("keydown", onKey);
+            zoomBtn?.removeEventListener("click", onZoom);
+        });
     });
+}
+
+function setupCarousel() {
+    const viewport = document.getElementById("tlGiftCarouselViewport");
+    const track = document.getElementById("tlGiftCarouselTrack");
+    if (!viewport || !track) return null;
+
+    const cards = Array.from(track.querySelectorAll(".tl-gift-flip-card"));
+    if (!cards.length) return null;
+
+    const prevBtn = document.getElementById("tlGiftCarouselPrev");
+    const nextBtn = document.getElementById("tlGiftCarouselNext");
+    const dots = Array.from(document.querySelectorAll(".tl-gift-carousel-dot"));
+    const counterCurrent = document.getElementById("tlGiftCarouselCurrent");
+
+    const isSingle = cards.length === 1;
+
+    let activeIndex = 0;
+    let cardWidth = 0;
+    let step = 0;
+    let centerOffset = 0;
+    let ready = false;
+
+    // ── Measure & transform ────────────────────────────────
+    function measure() {
+        const rect = viewport.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+
+        const firstCard = cards[0].getBoundingClientRect();
+        if (firstCard.width === 0) return false;
+
+        cardWidth = firstCard.width;
+        const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+        step = cardWidth + gap;
+        centerOffset = (rect.width - cardWidth) / 2;
+        return true;
+    }
+
+    function applyTransform(immediate) {
+        const target = centerOffset - activeIndex * step;
+        if (immediate) {
+            track.style.transition = "none";
+            track.style.transform = `translate3d(${target}px, 0, 0)`;
+            requestAnimationFrame(() => { track.style.transition = ""; });
+        } else {
+            track.style.transform = `translate3d(${target}px, 0, 0)`;
+        }
+    }
+
+    function updateUI() {
+        cards.forEach((c, i) => {
+            c.classList.toggle("is-active", i === activeIndex);
+            c.classList.toggle("is-adjacent", Math.abs(i - activeIndex) === 1);
+        });
+        dots.forEach((d, i) => d.classList.toggle("is-active", i === activeIndex));
+        if (counterCurrent) counterCurrent.textContent = String(activeIndex + 1);
+        if (prevBtn) prevBtn.disabled = activeIndex === 0;
+        if (nextBtn) nextBtn.disabled = activeIndex === cards.length - 1;
+    }
+
+    function goTo(index, immediate = false) {
+        const clamped = Math.max(0, Math.min(cards.length - 1, index));
+        if (clamped === activeIndex && ready) return;
+        activeIndex = clamped;
+
+        // أعد البطاقات الأخرى إلى الوجه الأمامي (نظافة بصرية عند التنقل)
+        cards.forEach((c, i) => {
+            if (i !== activeIndex) c.dataset.flipped = "false";
+        });
+
+        updateUI();
+        applyTransform(immediate);
+    }
+
+    function tryInit() {
+        if (!measure()) return;
+        ready = true;
+        applyTransform(true);
+        updateUI();
+        track.classList.add("is-ready");
+    }
+
+    // ── Arrows ────────────────────────────────────────────
+    const onPrev = () => goTo(activeIndex - 1);
+    const onNext = () => goTo(activeIndex + 1);
+    if (!isSingle) {
+        prevBtn?.addEventListener("click", onPrev);
+        nextBtn?.addEventListener("click", onNext);
+    }
+
+    // ── Dots ──────────────────────────────────────────────
+    const dotHandlers = dots.map((d, i) => {
+        const h = () => goTo(i);
+        d.addEventListener("click", h);
+        return [d, h];
+    });
+
+    // ── Drag / swipe ──────────────────────────────────────
+    let dragging = false;
+    let startX = 0;
+    let startTranslate = 0;
+    let moved = false;
+
+    function readTranslate() {
+        const m = getComputedStyle(track).transform;
+        if (!m || m === "none") return 0;
+        const mat3d = m.match(/matrix3d\(([^)]+)\)/);
+        if (mat3d) return parseFloat(mat3d[1].split(",")[12]);
+        const mat = m.match(/matrix\(([^)]+)\)/);
+        if (mat) return parseFloat(mat[1].split(",")[4]);
+        return 0;
+    }
+
+    function onPointerDown(e) {
+        if (isSingle) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (!ready) return;
+        dragging = true;
+        moved = false;
+        startX = e.clientX;
+        startTranslate = readTranslate();
+        track.classList.add("is-dragging");
+        track.style.transition = "none";
+    }
+
+    function onPointerMove(e) {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        if (!moved && Math.abs(dx) > 6) moved = true;
+        if (moved) {
+            track.style.transform = `translate3d(${startTranslate + dx}px, 0, 0)`;
+        }
+    }
+
+    function onPointerUp(e) {
+        if (!dragging) return;
+        dragging = false;
+        track.classList.remove("is-dragging");
+        track.style.transition = "";
+
+        if (moved) {
+            // امنع الـ click التالي من فتح/قلب أي بطاقة
+            carouselSuppressClickUntil = Date.now() + 160;
+
+            const dx = e.clientX - startX;
+            const threshold = Math.max(40, cardWidth * 0.14);
+            if (dx > threshold) goTo(activeIndex - 1);        // سحب يمين = السابق
+            else if (dx < -threshold) goTo(activeIndex + 1);   // سحب يسار = التالي
+            else applyTransform(false);                        // ارتداد
+        }
+    }
+
+    if (!isSingle) {
+        viewport.addEventListener("pointerdown", onPointerDown);
+        document.addEventListener("pointermove", onPointerMove);
+        document.addEventListener("pointerup", onPointerUp);
+        document.addEventListener("pointercancel", onPointerUp);
+    }
+
+    // ── Resize & first paint ──────────────────────────────
+    function onResize() {
+        if (!measure()) return;
+        ready = true;
+        applyTransform(true);
+    }
+    window.addEventListener("resize", onResize);
+
+    const ro = new ResizeObserver(() => {
+        const r = viewport.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+            if (!ready) tryInit();
+            else { measure(); applyTransform(true); }
+        }
+    });
+    ro.observe(viewport);
+
+    // محاولة أولى (ستفشل قبل فتح الهدية — ResizeObserver سيكملها)
+    requestAnimationFrame(tryInit);
+
+    return {
+        goTo,
+        destroy: () => {
+            prevBtn?.removeEventListener("click", onPrev);
+            nextBtn?.removeEventListener("click", onNext);
+            dotHandlers.forEach(([d, h]) => d.removeEventListener("click", h));
+            viewport.removeEventListener("pointerdown", onPointerDown);
+            document.removeEventListener("pointermove", onPointerMove);
+            document.removeEventListener("pointerup", onPointerUp);
+            document.removeEventListener("pointercancel", onPointerUp);
+            window.removeEventListener("resize", onResize);
+            ro.disconnect();
+        }
+    };
 }
 
 // ──────────────────────────────────────────────────────────
