@@ -390,6 +390,9 @@ function bindOpenExperience() {
         if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
         await tryStartBgMusic();
 
+        // ✅ إجبار الكاروسيل على القياس فور ظهوره
+        window.dispatchEvent(new Event('resize'));
+
         const sections = content.querySelectorAll(".tl-gift-section");
         sections.forEach((s, i) => {
             if (s.getBoundingClientRect().top < window.innerHeight + 120) {
@@ -658,30 +661,48 @@ function setupCarousel() {
     let minTranslate = 0;
     let maxTranslate = 0;
     let ready = false;
+    let destroyed = false;
 
     function measure() {
         if (!viewport.clientWidth || !cards[0].offsetWidth) return false;
         cardWidth = cards[0].offsetWidth;
         centerOffset = (viewport.clientWidth - cardWidth) / 2;
+
         const trackOffset = track.offsetLeft;
         const positions = cards.map(card => card.offsetLeft - trackOffset);
+
         firstPosition = positions[0];
         lastPosition = positions[positions.length - 1];
-        step = positions.length > 1 ? positions[1] - positions[0] : cardWidth;
+
+        step = positions.length > 1
+            ? positions[1] - positions[0]
+            : cardWidth;
+
         maxTranslate = centerOffset - firstPosition;
         minTranslate = centerOffset - lastPosition;
+
         return true;
     }
 
-    function clampTranslate(value) { return Math.max(minTranslate, Math.min(maxTranslate, value)); }
-    function getTargetTranslate(index) { return clampTranslate(centerOffset - (cards[index].offsetLeft - track.offsetLeft)); }
+    function clampTranslate(value) {
+        return Math.max(minTranslate, Math.min(maxTranslate, value));
+    }
+
+    function getTargetTranslate(index) {
+        const position = cards[index].offsetLeft - track.offsetLeft;
+        return clampTranslate(centerOffset - position);
+    }
 
     function applyTransform(immediate = false) {
         const target = getTargetTranslate(activeIndex);
+
         if (immediate) {
             track.style.transition = "none";
             track.style.transform = `translate3d(${target}px, 0, 0)`;
-            requestAnimationFrame(() => { track.style.transition = ""; });
+
+            requestAnimationFrame(() => {
+                if (!destroyed) track.style.transition = "";
+            });
         } else {
             track.style.transform = `translate3d(${target}px, 0, 0)`;
         }
@@ -699,35 +720,57 @@ function setupCarousel() {
     function goTo(index, immediate = false) {
         const clamped = Math.max(0, Math.min(cards.length - 1, index));
         const changed = clamped !== activeIndex;
+
         if (changed) {
             cards.forEach(card => {
                 card.dataset.flipped = "false";
                 card.setAttribute("aria-pressed", "false");
                 card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
             });
+
             activeIndex = clamped;
             updateUI();
         }
+
         applyTransform(immediate);
     }
 
     function tryInit() {
-        if (!measure()) { setTimeout(tryInit, 100); return; }
+        if (destroyed) return;
+        if (!measure()) {
+            // ✅ إعادة المحاولة فوراً في الإطار التالي بدلاً من الانتظار 100 مللي ثانية
+            requestAnimationFrame(tryInit);
+            return;
+        }
+
         ready = true;
         applyTransform(true);
         updateUI();
         track.classList.add("is-ready");
     }
 
-    let dragging = false, moved = false, startX = 0, startY = 0, startTime = 0, startTranslate = 0, pointerId = null;
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let startTranslate = 0;
+    let pointerId = null;
 
     function readTranslate() {
         const transform = getComputedStyle(track).transform;
         if (!transform || transform === "none") return 0;
+
         const matrix3d = transform.match(/matrix3d\(([^)]+)\)/);
-        if (matrix3d) return parseFloat(matrix3d[1].split(",")[12]) || 0;
+        if (matrix3d) {
+            return parseFloat(matrix3d[1].split(",")[12]) || 0;
+        }
+
         const matrix2d = transform.match(/matrix\(([^)]+)\)/);
-        if (matrix2d) return parseFloat(matrix2d[1].split(",")[4]) || 0;
+        if (matrix2d) {
+            return parseFloat(matrix2d[1].split(",")[4]) || 0;
+        }
+
         return 0;
     }
 
@@ -735,42 +778,84 @@ function setupCarousel() {
         if (isSingle || !ready) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         if (e.isPrimary === false) return;
-        dragging = true; moved = false; pointerId = e.pointerId;
-        startX = e.clientX; startY = e.clientY; startTime = Date.now(); startTranslate = readTranslate();
+
+        dragging = true;
+        moved = false;
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        startTime = Date.now();
+        startTranslate = readTranslate();
         track.classList.add("is-dragging");
     }
 
     function onPointerMove(e) {
-        if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
-        const dx = e.clientX - startX; const dy = e.clientY - startY;
+        if (!dragging) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
         if (!moved && Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dy) > 10) {
-            dragging = false; pointerId = null; track.classList.remove("is-dragging"); track.style.transition = "";
-            applyTransform(false); return;
+            dragging = false;
+            pointerId = null;
+            track.classList.remove("is-dragging");
+            track.style.transition = "";
+            applyTransform(false);
+            return;
         }
-        if (!moved && Math.abs(dx) > 6) moved = true;
+
+        if (!moved && Math.abs(dx) > 6) {
+            moved = true;
+        }
+
         if (moved) {
             track.style.transition = "none";
-            track.style.transform = `translate3d(${clampTranslate(startTranslate + dx)}px, 0, 0)`;
+            const newTranslate = clampTranslate(startTranslate + dx);
+            track.style.transform = `translate3d(${newTranslate}px, 0, 0)`;
         }
     }
 
     function onPointerUp(e) {
-        if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
-        const wasMoved = moved; const dx = e.clientX - startX; const elapsed = Math.max(1, Date.now() - startTime);
-        dragging = false; moved = false; pointerId = null;
-        track.classList.remove("is-dragging"); track.style.transition = "";
+        if (!dragging) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        const wasMoved = moved;
+        const dx = e.clientX - startX;
+        const elapsed = Math.max(1, Date.now() - startTime);
+
+        dragging = false;
+        moved = false;
+        pointerId = null;
+        track.classList.remove("is-dragging");
+        track.style.transition = "";
+
         if (!wasMoved) return;
+
         carouselSuppressClickUntil = Date.now() + 250;
-        const strongEnough = Math.abs(dx) > Math.max(50, cardWidth * 0.16) || (Math.abs(dx) / elapsed) > 0.45;
+
+        const velocity = Math.abs(dx) / elapsed;
+        const threshold = Math.max(50, cardWidth * 0.16);
+        const strongEnough = Math.abs(dx) > threshold || velocity > 0.45;
+
         let targetIndex = activeIndex;
-        if (strongEnough) targetIndex += dx > 0 ? -1 : 1;
-        goTo(Math.max(0, Math.min(cards.length - 1, targetIndex)));
+        if (strongEnough) {
+            targetIndex += dx > 0 ? -1 : 1;
+        }
+
+        targetIndex = Math.max(0, Math.min(cards.length - 1, targetIndex));
+        goTo(targetIndex);
     }
 
-    function onPointerCancel() {
+    function onPointerCancel(e) {
         if (!dragging) return;
-        dragging = false; moved = false; pointerId = null;
-        track.classList.remove("is-dragging"); track.style.transition = "";
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        dragging = false;
+        moved = false;
+        pointerId = null;
+        track.classList.remove("is-dragging");
+        track.style.transition = "";
         applyTransform(false);
     }
 
@@ -781,19 +866,32 @@ function setupCarousel() {
         document.addEventListener("pointercancel", onPointerCancel);
     }
 
-    function onResize() { if (!measure()) return; ready = true; applyTransform(true); track.classList.add("is-ready"); }
+    function onResize() {
+        if (!measure()) return;
+        ready = true;
+        applyTransform(true);
+        track.classList.add("is-ready");
+    }
+
     window.addEventListener("resize", onResize);
 
     const ro = new ResizeObserver(() => {
         if (!viewport.clientWidth) return;
-        if (!ready) tryInit(); else { measure(); applyTransform(true); }
+        if (!ready) {
+            tryInit();
+        } else {
+            measure();
+            applyTransform(true);
+        }
     });
+
     ro.observe(viewport);
     requestAnimationFrame(tryInit);
 
     return {
         goTo,
         destroy: () => {
+            destroyed = true;
             viewport.removeEventListener("pointerdown", onPointerDown);
             document.removeEventListener("pointermove", onPointerMove);
             document.removeEventListener("pointerup", onPointerUp);
