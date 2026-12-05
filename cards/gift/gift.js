@@ -925,3 +925,42 @@ function updateBgMusicUi(isPlaying) {
     wrapper.classList.toggle("tl-gift-bgmusic--playing", !!isPlaying);
     toggle?.setAttribute("aria-pressed", isPlaying ? "true" : "false");
 }
+// ──────────────────────────────────────────────────────────
+// Gallery & Carousel Binding
+// ──────────────────────────────────────────────────────────
+function bindGallery() {
+    if (!giftImages.length) return;
+
+    const carouselCtl = setupCarousel();
+    if (carouselCtl) cleanupFns.push(() => carouselCtl.destroy());
+
+    const cards = document.querySelectorAll(".tl-gift-flip-card");
+    cards.forEach((card) => {
+        const onTap = () => {
+            if (Date.now() < carouselSuppressClickUntil) return;
+            if (!card.classList.contains("is-active")) return;
+
+            const willFlip = card.dataset.flipped !== "true";
+            card.dataset.flipped = willFlip ? "true" : "false";
+            card.setAttribute("aria-pressed", willFlip ? "true" : "false");
+            card.querySelector(".tl-gift-flip-back")
+                ?.setAttribute("aria-hidden", willFlip ? "false" : "true");
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onTap();
+            }
+        };
+
+        card.addEventListener("click", onTap);
+        card.addEventListener("keydown", onKeyDown);
+
+        cleanupFns.push(() => {
+            card.removeEventListener("click", onTap);
+            card.removeEventListener("keydown", onKeyDown);
+        });
+    });
+}
+
