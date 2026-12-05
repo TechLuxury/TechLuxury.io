@@ -452,8 +452,8 @@ body:has(.tl-gift-card) #lightbox img {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    overscroll-behavior-x: contain;
     touch-action: pan-y;
+    overscroll-behavior-x: contain;
     cursor: grab;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
@@ -485,6 +485,7 @@ body:has(.tl-gift-card) #lightbox img {
 
 .tl-gift-carousel-track.is-dragging {
     transition: none !important;
+    cursor: grabbing;
 }
 
 /* Individual cards */
