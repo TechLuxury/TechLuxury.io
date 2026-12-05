@@ -1124,7 +1124,12 @@ body:has(.tl-gift-card) #lightbox img {
     color: var(--tl-red);
     font-size: 1.05rem;
 }
-
+.tl-gift-flip-front {
+    background: linear-gradient(135deg, #fcf0f2, #f8e5e9); /* لون وردي خفيف */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 .tl-gift-heart-float {
     position: fixed;
     bottom: 24px;
