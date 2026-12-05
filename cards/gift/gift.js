@@ -1,3 +1,306 @@
+function setupCarousel() {
+    const viewport = document.getElementById("tlGiftCarouselViewport");
+    const track = document.getElementById("tlGiftCarouselTrack");
+    if (!viewport || !track) return null;
+
+    const cards = Array.from(track.querySelectorAll(".tl-gift-flip-card"));
+    if (!cards.length) return null;
+
+    const isSingle = cards.length === 1;
+
+    let activeIndex = 0;
+    let cardWidth = 0;
+    let step = 0;
+    let centerOffset = 0;
+    let firstPosition = 0;
+    let lastPosition = 0;
+    let minTranslate = 0;
+    let maxTranslate = 0;
+    let ready = false;
+
+    // ── Measure ───────────────────────────────────────────
+    function measure() {
+        if (!viewport.clientWidth || !cards[0].offsetWidth) return false;
+
+        cardWidth = cards[0].offsetWidth;
+        centerOffset = (viewport.clientWidth - cardWidth) / 2;
+
+        // قياس مواقع البطاقات دون التأثر بتأثير scale
+        const trackOffset = track.offsetLeft;
+
+        const positions = cards.map(card => card.offsetLeft - trackOffset);
+
+        firstPosition = positions[0];
+        lastPosition = positions[positions.length - 1];
+
+        step = positions.length > 1
+            ? positions[1] - positions[0]
+            : cardWidth;
+
+        // موضع أول وآخر بطاقة عند وضعها في المنتصف
+        maxTranslate = centerOffset - firstPosition;
+        minTranslate = centerOffset - lastPosition;
+
+        return true;
+    }
+
+    // ── Translation limits ────────────────────────────────
+    function clampTranslate(value) {
+        return Math.max(minTranslate, Math.min(maxTranslate, value));
+    }
+
+    function getTargetTranslate(index) {
+        const position = cards[index].offsetLeft - track.offsetLeft;
+        return clampTranslate(centerOffset - position);
+    }
+
+    function applyTransform(immediate = false) {
+        const target = getTargetTranslate(activeIndex);
+
+        if (immediate) {
+            track.style.transition = "none";
+            track.style.transform = `translate3d(${target}px, 0, 0)`;
+
+            requestAnimationFrame(() => {
+                track.style.transition = "";
+            });
+        } else {
+            track.style.transform = `translate3d(${target}px, 0, 0)`;
+        }
+    }
+
+    function updateUI() {
+        cards.forEach((card, i) => {
+            const active = i === activeIndex;
+
+            card.classList.toggle("is-active", active);
+            card.classList.toggle(
+                "is-adjacent",
+                Math.abs(i - activeIndex) === 1
+            );
+
+            card.setAttribute("tabindex", active ? "0" : "-1");
+        });
+    }
+
+    // ── Navigation ────────────────────────────────────────
+    function goTo(index, immediate = false) {
+        const clamped = Math.max(0, Math.min(cards.length - 1, index));
+        const changed = clamped !== activeIndex;
+
+        if (changed) {
+            // إعادة البطاقات إلى الوجه الأمامي عند الانتقال
+            cards.forEach(card => {
+                card.dataset.flipped = "false";
+                card.setAttribute("aria-pressed", "false");
+
+                card.querySelector(".tl-gift-flip-back")
+                    ?.setAttribute("aria-hidden", "true");
+            });
+
+            activeIndex = clamped;
+            updateUI();
+        }
+
+        // مهم: حتى لو بقيت على نفس الصورة، أعدها إلى المنتصف
+        applyTransform(immediate);
+    }
+
+    function tryInit() {
+        if (!measure()) return;
+
+        ready = true;
+        applyTransform(true);
+        updateUI();
+        track.classList.add("is-ready");
+    }
+
+    // ── Drag / Swipe ──────────────────────────────────────
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let startTranslate = 0;
+    let pointerId = null;
+
+    function readTranslate() {
+        const transform = getComputedStyle(track).transform;
+
+        if (!transform || transform === "none") return 0;
+
+        const matrix3d = transform.match(/matrix3d\(([^)]+)\)/);
+        if (matrix3d) {
+            return parseFloat(matrix3d[1].split(",")[12]) || 0;
+        }
+
+        const matrix2d = transform.match(/matrix\(([^)]+)\)/);
+        if (matrix2d) {
+            return parseFloat(matrix2d[1].split(",")[4]) || 0;
+        }
+
+        return 0;
+    }
+
+    function onPointerDown(e) {
+        if (isSingle || !ready) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        if (e.isPrimary === false) return;
+
+        dragging = true;
+        moved = false;
+
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        startTime = Date.now();
+        startTranslate = readTranslate();
+
+        track.classList.add("is-dragging");
+    }
+
+    function onPointerMove(e) {
+        if (!dragging) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        // السماح بتمرير الصفحة عمودياً
+        if (
+            !moved &&
+            Math.abs(dy) > Math.abs(dx) * 1.4 &&
+            Math.abs(dy) > 10
+        ) {
+            dragging = false;
+            pointerId = null;
+
+            track.classList.remove("is-dragging");
+            track.style.transition = "";
+
+            applyTransform(false);
+            return;
+        }
+
+        if (!moved && Math.abs(dx) > 6) {
+            moved = true;
+        }
+
+        if (moved) {
+            track.style.transition = "none";
+
+            // الحد الأساسي: لا يمكن تجاوز أول أو آخر صورة
+            const newTranslate = clampTranslate(startTranslate + dx);
+
+            track.style.transform =
+                `translate3d(${newTranslate}px, 0, 0)`;
+        }
+    }
+
+    function onPointerUp(e) {
+        if (!dragging) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        const wasMoved = moved;
+        const dx = e.clientX - startX;
+        const elapsed = Math.max(1, Date.now() - startTime);
+
+        dragging = false;
+        moved = false;
+        pointerId = null;
+
+        track.classList.remove("is-dragging");
+        track.style.transition = "";
+
+        if (!wasMoved) return;
+
+        // منع قلب الصورة بعد السحب
+        carouselSuppressClickUntil = Date.now() + 250;
+
+        const velocity = Math.abs(dx) / elapsed;
+        const threshold = Math.max(50, cardWidth * 0.16);
+
+        const strongEnough =
+            Math.abs(dx) > threshold || velocity > 0.45;
+
+        let targetIndex = activeIndex;
+
+        if (strongEnough) {
+            // سحب يمين = السابق، سحب يسار = التالي
+            targetIndex += dx > 0 ? -1 : 1;
+        }
+
+        targetIndex = Math.max(
+            0,
+            Math.min(cards.length - 1, targetIndex)
+        );
+
+        goTo(targetIndex);
+    }
+
+    function onPointerCancel(e) {
+        if (!dragging) return;
+        if (pointerId !== null && e.pointerId !== pointerId) return;
+
+        dragging = false;
+        moved = false;
+        pointerId = null;
+
+        track.classList.remove("is-dragging");
+        track.style.transition = "";
+
+        applyTransform(false);
+    }
+
+    if (!isSingle) {
+        viewport.addEventListener("pointerdown", onPointerDown);
+        document.addEventListener("pointermove", onPointerMove);
+        document.addEventListener("pointerup", onPointerUp);
+        document.addEventListener("pointercancel", onPointerCancel);
+    }
+
+    // ── Resize & Init ─────────────────────────────────────
+    function onResize() {
+        if (!measure()) return;
+
+        ready = true;
+        applyTransform(true);
+    }
+
+    window.addEventListener("resize", onResize);
+
+    const ro = new ResizeObserver(() => {
+        if (!viewport.clientWidth) return;
+
+        if (!ready) {
+            tryInit();
+        } else {
+            measure();
+            applyTransform(true);
+        }
+    });
+
+    ro.observe(viewport);
+
+    requestAnimationFrame(tryInit);
+
+    return {
+        goTo,
+
+        destroy: () => {
+            viewport.removeEventListener("pointerdown", onPointerDown);
+
+            document.removeEventListener("pointermove", onPointerMove);
+            document.removeEventListener("pointerup", onPointerUp);
+            document.removeEventListener("pointercancel", onPointerCancel);
+
+            window.removeEventListener("resize", onResize);
+
+            ro.disconnect();
+        }
+    };
+}
+
 // ============================================================
 // 🎁 Gift Card — Interactive Digital Gift Experience
 // Self-contained (no external media-controller dependency)
@@ -641,7 +944,7 @@ function bindGallery() {
                 ?.setAttribute("aria-hidden", willFlip ? "false" : "true");
         };
 
-        const onKey = (e) => {
+        const onKeyDown = (e) => {
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 onTap();
@@ -649,462 +952,11 @@ function bindGallery() {
         };
 
         card.addEventListener("click", onTap);
-        card.addEventListener("keydown", onKey);
+        card.addEventListener("keydown", onKeyDown);
 
         cleanupFns.push(() => {
             card.removeEventListener("click", onTap);
-            card.removeEventListener("keydown", onKey);
+            card.removeEventListener("keydown", onKeyDown);
         });
     });
-}
-
-function setupCarousel() {
-    const viewport = document.getElementById("tlGiftCarouselViewport");
-    const track = document.getElementById("tlGiftCarouselTrack");
-    if (!viewport || !track) return null;
-
-    const cards = Array.from(track.querySelectorAll(".tl-gift-flip-card"));
-    if (!cards.length) return null;
-
-    const isSingle = cards.length === 1;
-
-    let activeIndex = 0;
-    let cardWidth = 0;
-    let step = 0;
-    let centerOffset = 0;
-    let ready = false;
-
-    // ── Measure ───────────────────────────────────────────
-    function measure() {
-        const rect = viewport.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return false;
-
-        const r0 = cards[0].getBoundingClientRect();
-        if (r0.width === 0) return false;
-
-        cardWidth = r0.width;
-
-        if (cards[1]) {
-            const r1 = cards[1].getBoundingClientRect();
-            step = Math.abs(r1.left - r0.left);
-        } else {
-            step = cardWidth;
-        }
-
-        centerOffset = (rect.width - cardWidth) / 2;
-        return true;
-    }
-
-    function applyTransform(immediate) {
-        const target = centerOffset - activeIndex * step;
-        if (immediate) {
-            track.style.transition = "none";
-            track.style.transform = `translate3d(${target}px, 0, 0)`;
-            requestAnimationFrame(() => { track.style.transition = ""; });
-        } else {
-            track.style.transform = `translate3d(${target}px, 0, 0)`;
-        }
-    }
-
-    function updateUI() {
-        cards.forEach((c, i) => {
-            const active = i === activeIndex;
-            c.classList.toggle("is-active", active);
-            c.classList.toggle("is-adjacent", Math.abs(i - activeIndex) === 1);
-            c.setAttribute("tabindex", active ? "0" : "-1");
-        });
-    }
-
-    function goTo(index, immediate = false) {
-        const clamped = Math.max(0, Math.min(cards.length - 1, index));
-        if (clamped === activeIndex && ready) return;
-
-        // إعادة كل البطاقات إلى الوجه الأمامي عند الانتقال
-        cards.forEach((c) => {
-            c.dataset.flipped = "false";
-            c.setAttribute("aria-pressed", "false");
-            c.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
-        });
-
-        activeIndex = clamped;
-        updateUI();
-        applyTransform(immediate);
-    }
-
-    function tryInit() {
-        if (!measure()) return;
-        ready = true;
-        applyTransform(true);
-        updateUI();
-        track.classList.add("is-ready");
-    }
-
-    // ── Drag / Swipe (Pointer Events) ─────────────────────
-    let dragging = false;
-    let moved = false;
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let startTranslate = 0;
-    let pointerId = null;
-
-    function readTranslate() {
-        const m = getComputedStyle(track).transform;
-        if (!m || m === "none") return 0;
-        const m3 = m.match(/matrix3d\(([^)]+)\)/);
-        if (m3) return parseFloat(m3[1].split(",")[12]);
-        const m2 = m.match(/matrix\(([^)]+)\)/);
-        if (m2) return parseFloat(m2[1].split(",")[4]);
-        return 0;
-    }
-
-    function onPointerDown(e) {
-        if (isSingle || !ready) return;
-        if (e.pointerType === "mouse" && e.button !== 0) return;
-        if (e.isPrimary === false) return;
-
-        dragging = true;
-        moved = false;
-        pointerId = e.pointerId;
-        startX = e.clientX;
-        startY = e.clientY;
-        startTime = Date.now();
-        startTranslate = readTranslate();
-        track.classList.add("is-dragging");
-    }
-
-    function onPointerMove(e) {
-        if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-
-        // إن كان الاتجاه رأسياً في البداية → اترك تمرير الصفحة
-        if (!moved && Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dy) > 10) {
-            dragging = false;
-            pointerId = null;
-            track.classList.remove("is-dragging");
-            track.style.transition = "";
-            applyTransform(false);
-            return;
-        }
-
-        if (!moved && Math.abs(dx) > 6) moved = true;
-
-        if (moved) {
-            track.style.transition = "none";
-            track.style.transform = `translate3d(${startTranslate + dx}px, 0, 0)`;
-        }
-    }
-
-    function onPointerUp(e) {
-        if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-
-        const wasMoved = moved;
-        const dx = e.clientX - startX;
-        const elapsed = Math.max(1, Date.now() - startTime);
-
-        dragging = false;
-        moved = false;
-        pointerId = null;
-        track.classList.remove("is-dragging");
-        track.style.transition = "";
-
-        if (!wasMoved) {
-            // نقرة بسيطة → اترك click handler يقلب البطاقة
-            return;
-        }
-
-        // كان سحباً → منع click التالي
-        carouselSuppressClickUntil = Date.now() + 220;
-
-        const velocity = Math.abs(dx) / elapsed; // px / ms
-        const threshold = Math.max(50, cardWidth * 0.16);
-        const strongEnough = Math.abs(dx) > threshold || velocity > 0.45;
-
-        let targetIndex = activeIndex;
-        if (strongEnough) {
-            // سحب يمين (dx>0) = السابق | سحب يسار (dx<0) = التالي
-            targetIndex += dx > 0 ? -1 : 1;
-        }
-        targetIndex = Math.max(0, Math.min(cards.length - 1, targetIndex));
-        goTo(targetIndex);
-    }
-
-    function onPointerCancel(e) {
-        if (!dragging) return;
-        if (pointerId !== null && e.pointerId !== pointerId) return;
-        dragging = false;
-        moved = false;
-        pointerId = null;
-        track.classList.remove("is-dragging");
-        track.style.transition = "";
-        applyTransform(false);
-    }
-
-    if (!isSingle) {
-        viewport.addEventListener("pointerdown", onPointerDown);
-        document.addEventListener("pointermove", onPointerMove);
-        document.addEventListener("pointerup", onPointerUp);
-        document.addEventListener("pointercancel", onPointerCancel);
-    }
-
-    // ── Resize & init ─────────────────────────────────────
-    function onResize() {
-        if (!measure()) return;
-        ready = true;
-        applyTransform(true);
-    }
-    window.addEventListener("resize", onResize);
-
-    const ro = new ResizeObserver(() => {
-        const r = viewport.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-            if (!ready) tryInit();
-            else { measure(); applyTransform(true); }
-        }
-    });
-    ro.observe(viewport);
-
-    requestAnimationFrame(tryInit);
-
-    return {
-        goTo,
-        destroy: () => {
-            viewport.removeEventListener("pointerdown", onPointerDown);
-            document.removeEventListener("pointermove", onPointerMove);
-            document.removeEventListener("pointerup", onPointerUp);
-            document.removeEventListener("pointercancel", onPointerCancel);
-            window.removeEventListener("resize", onResize);
-            ro.disconnect();
-        }
-    };
-}
-
-// ──────────────────────────────────────────────────────────
-// Video modal player
-// ──────────────────────────────────────────────────────────
-function bindVideos() {
-    if (!giftVideos.length) return;
-    const modal = document.getElementById("tlGiftVideoModal");
-    const video = document.getElementById("tlGiftVideoEl");
-    const closeBtn = document.getElementById("tlGiftVideoClose");
-    if (!modal || !video) return;
-
-    audioManager.registerForeground(video);
-
-    const openVideo = (idx) => {
-        const data = giftVideos[idx];
-        if (!data) return;
-        video.src = data.url;
-        modal.classList.add("tl-gift-active");
-        modal.setAttribute("aria-hidden", "false");
-        document.body.style.overflow = "hidden";
-        video.play().catch(() => {});
-    };
-
-    const closeVideo = () => {
-        try {
-            video.pause();
-            video.removeAttribute("src");
-            video.load();
-        } catch {}
-        modal.classList.remove("tl-gift-active");
-        modal.setAttribute("aria-hidden", "true");
-        document.body.style.overflow = "";
-    };
-
-    const tiles = document.querySelectorAll(".tl-gift-video-tile");
-    tiles.forEach(tile => {
-        const handler = () => openVideo(parseInt(tile.dataset.index, 10) || 0);
-        tile.addEventListener("click", handler);
-        cleanupFns.push(() => tile.removeEventListener("click", handler));
-    });
-
-    const onBackdrop = (e) => { if (e.target === modal) closeVideo(); };
-    const onKey = (e) => { if (e.key === "Escape" && modal.classList.contains("tl-gift-active")) closeVideo(); };
-
-    closeBtn?.addEventListener("click", closeVideo);
-    modal.addEventListener("click", onBackdrop);
-    document.addEventListener("keydown", onKey);
-
-    cleanupFns.push(() => {
-        closeVideo();
-        closeBtn?.removeEventListener("click", closeVideo);
-        modal.removeEventListener("click", onBackdrop);
-        document.removeEventListener("keydown", onKey);
-        audioManager.unregisterForeground(video);
-    });
-}
-
-// ──────────────────────────────────────────────────────────
-// Audio playlist
-// ──────────────────────────────────────────────────────────
-function bindAudioList() {
-    if (!audioTracks.length) return;
-
-    const audio = document.getElementById("tlGiftAudioEl");
-    const items = document.querySelectorAll(".tl-gift-playlist-item");
-    const playBtn = document.querySelector('[data-audio-ctrl="play"]');
-    const prevBtn = document.querySelector('[data-audio-ctrl="prev"]');
-    const nextBtn = document.querySelector('[data-audio-ctrl="next"]');
-    const bar = document.getElementById("tlGiftAudioBar");
-    const fill = document.getElementById("tlGiftAudioFill");
-    const curEl = document.getElementById("tlGiftAudioCurrent");
-    const durEl = document.getElementById("tlGiftAudioDuration");
-    if (!audio) return;
-
-    let currentIndex = -1;
-
-    const fmt = (s) => {
-        if (!Number.isFinite(s) || s < 0) return "0:00";
-        const m = Math.floor(s / 60);
-        const sec = Math.floor(s % 60);
-        return `${m}:${sec.toString().padStart(2, "0")}`;
-    };
-
-    const setActive = (idx) => {
-        currentIndex = idx;
-        items.forEach((el, i) => el.classList.toggle("tl-gift-track-active", i === idx));
-    };
-
-    const updatePlayIcon = () => {
-        if (!playBtn) return;
-        playBtn.innerHTML = audio.paused
-            ? '<i class="fa-solid fa-play"></i>'
-            : '<i class="fa-solid fa-pause"></i>';
-    };
-
-    const loadTrack = async (idx, autoplay = true) => {
-        if (idx < 0) idx = audioTracks.length - 1;
-        if (idx >= audioTracks.length) idx = 0;
-        const track = audioTracks[idx];
-        if (!track) return;
-
-        audio._tlSwitching = true;
-        audio.src = track.url;
-        setActive(idx);
-
-        if (autoplay) {
-            try { await audio.play(); } catch {}
-        }
-        setTimeout(() => { audio._tlSwitching = false; }, 300);
-    };
-
-    audioManager.registerForeground(audio);
-
-    const onTimeUpdate = () => {
-        if (fill && Number.isFinite(audio.duration) && audio.duration > 0) {
-            fill.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
-        }
-        if (curEl) curEl.textContent = fmt(audio.currentTime);
-    };
-    const onLoadedMeta = () => {
-        if (durEl) durEl.textContent = fmt(audio.duration);
-    };
-    const onPlay = updatePlayIcon;
-    const onPause = updatePlayIcon;
-    const onEnded = () => {
-        if (currentIndex < audioTracks.length - 1) {
-            audio._tlSwitching = true;
-            loadTrack(currentIndex + 1, true);
-        }
-    };
-
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onLoadedMeta);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onEnded);
-
-    const onPlayClick = () => {
-        if (currentIndex === -1 && audioTracks.length) {
-            loadTrack(0, true);
-            return;
-        }
-        if (audio.paused) audio.play().catch(() => {});
-        else audio.pause();
-    };
-    const onPrevClick = () => loadTrack(currentIndex <= 0 ? audioTracks.length - 1 : currentIndex - 1, true);
-    const onNextClick = () => loadTrack(currentIndex >= audioTracks.length - 1 ? 0 : currentIndex + 1, true);
-
-    playBtn?.addEventListener("click", onPlayClick);
-    prevBtn?.addEventListener("click", onPrevClick);
-    nextBtn?.addEventListener("click", onNextClick);
-
-    const onSeek = (e) => {
-        if (!bar || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-        const rect = bar.getBoundingClientRect();
-        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-        audio.currentTime = ratio * audio.duration;
-    };
-    bar?.addEventListener("click", onSeek);
-
-    items.forEach((item, idx) => {
-        const onItemSelect = () => {
-            if (currentIndex === idx && !audio.paused) {
-                audio.pause();
-            } else {
-                loadTrack(idx, true);
-            }
-        };
-        const onItemKey = (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onItemSelect();
-            }
-        };
-        item.addEventListener("click", onItemSelect);
-        item.addEventListener("keydown", onItemKey);
-        cleanupFns.push(() => {
-            item.removeEventListener("click", onItemSelect);
-            item.removeEventListener("keydown", onItemKey);
-        });
-    });
-
-    cleanupFns.push(() => {
-        audio.removeEventListener("timeupdate", onTimeUpdate);
-        audio.removeEventListener("loadedmetadata", onLoadedMeta);
-        audio.removeEventListener("play", onPlay);
-        audio.removeEventListener("pause", onPause);
-        audio.removeEventListener("ended", onEnded);
-        playBtn?.removeEventListener("click", onPlayClick);
-        prevBtn?.removeEventListener("click", onPrevClick);
-        nextBtn?.removeEventListener("click", onNextClick);
-        bar?.removeEventListener("click", onSeek);
-        audioManager.unregisterForeground(audio);
-        try {
-            audio.pause();
-            audio.removeAttribute("src");
-            audio.load();
-        } catch {}
-    });
-}
-
-// ──────────────────────────────────────────────────────────
-// Scroll reveal
-// ──────────────────────────────────────────────────────────
-function setupScrollReveal() {
-    if (reduceMotion() || typeof IntersectionObserver === "undefined") {
-        document.querySelectorAll(".tl-gift-section").forEach(s => s.classList.add("tl-gift-revealed"));
-        return;
-    }
-
-    const observer = new IntersectionObserver(
-        (entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add("tl-gift-revealed");
-                    observer.unobserve(entry.target);
-                }
-            });
-        },
-        { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-    );
-
-    document.querySelectorAll(".tl-gift-section").forEach(s => observer.observe(s));
-
-    cleanupFns.push(() => observer.disconnect());
 }
