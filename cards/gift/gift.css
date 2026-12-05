@@ -475,7 +475,7 @@ body:has(.tl-gift-card) #lightbox img {
     direction: ltr;
     width: max-content;
     will-change: transform;
-    opacity: 0;
+    opacity: 1;
     transition: transform 0.55s cubic-bezier(.22, .8, .2, 1);
 }
 
