@@ -1,26 +1,15 @@
 // ============================================================
-// 🎁 Gift Card — Simplified Image Display + Manual Resizer
+// 🎁 Gift Card — Premium Coverflow Gallery
 // ============================================================
 
 import {
     state, dom, CARD_TYPES,
     escapeHtml, hideLoading,
     loadEncryptedImage, loadEncryptedVideo,
-    openLightbox,
     startEffect
 } from "../../js/card-shared.js";
 
 import { decryptText } from "../../js/encryption.js";
-
-const audioManager = (() => {
-    let bgEl = null;
-    return {
-        registerBackground(el) { if (el) bgEl = el; },
-        async playBackground() { if (!bgEl) return; try { await bgEl.play(); return true; } catch { return false; } },
-        toggleBackground() { if (bgEl) bgEl.paused ? bgEl.play().catch(()=>{}) : bgEl.pause(); },
-        destroy() { bgEl = null; }
-    };
-})();
 
 let giftImages = [];
 let giftImageCaptions = [];
@@ -28,17 +17,7 @@ let giftVideos = [];
 let opened = false;
 let cleanupFns = [];
 
-const DEFAULT_CAPTIONS = [
-    "لحظات لا تُنسى… محفوظة إلى الأبد.",
-    "ابتسامة تبقى في القلب مهما طال الزمن.",
-    "هنا كان الحب أوضح ما يكون.",
-    "ذكرى صغيرة… أثرها لا يزول.",
-    "بين طيّات هذه الصورة، نبض قلب.",
-    "لحظة نادرة… تستحق أن تُروى.",
-    "كل التفاصيل هنا قالت: كنّا سعداء.",
-    "وما زالت الحكاية تُروى من جديد."
-];
-
+const DEFAULT_CAPTIONS = ["لحظات لا تُنسى… محفوظة إلى الأبد.", "ابتسامة تبقى في القلب مهما طال الزمن.", "هنا كان الحب أوضح ما يكون.", "ذكرى صغيرة… أثرها لا يزول."];
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function render(card, cardId, key) {
@@ -51,7 +30,6 @@ export async function render(card, cardId, key) {
     const typeInfo = CARD_TYPES.gift;
     document.documentElement.style.setProperty("--accent", typeInfo.color);
 
-    // 1. فك تشفير الرسالة
     let messageText = "";
     if (typeof card.message === "string") {
         messageText = card.message;
@@ -59,11 +37,8 @@ export async function render(card, cardId, key) {
         try { messageText = await decryptText(card.message.ciphertext, card.message.iv, state.currentEncryptionKey); } catch { messageText = "⚠️ تعذّر فك تشفير الرسالة"; }
     }
 
-    // 2. تحميل الصور
     const imageSrc = Array.isArray(card.images) ? card.images : [];
-    const imageResults = await Promise.all(
-        imageSrc.map(img => loadEncryptedImage(img, state.currentEncryptionKey).catch(() => null))
-    );
+    const imageResults = await Promise.all(imageSrc.map(img => loadEncryptedImage(img, state.currentEncryptionKey).catch(() => null)));
     giftImages = [];
     giftImageCaptions = [];
     imageResults.forEach((url, i) => {
@@ -75,33 +50,26 @@ export async function render(card, cardId, key) {
         giftImageCaptions.push(caption);
     });
 
-    // 3. تحميل الفيديوهات
     const videoSrc = (Array.isArray(card.videos) && card.videos.length) ? card.videos : (card.video ? [card.video] : []);
-    const videoResults = await Promise.all(
-        videoSrc.map(async (v, i) => {
-            const url = await loadEncryptedVideo(v, state.currentEncryptionKey).catch(() => null);
-            if (!url) return null;
-            return { url, title: (typeof v === "object" && v && v.title) || `فيديو ${i + 1}` };
-        })
-    );
+    const videoResults = await Promise.all(videoSrc.map(async (v, i) => {
+        const url = await loadEncryptedVideo(v, state.currentEncryptionKey).catch(() => null);
+        if (!url) return null;
+        return { url, title: (typeof v === "object" && v && v.title) || `فيديو ${i + 1}` };
+    }));
     giftVideos = videoResults.filter(Boolean);
 
     startEffect("hearts", typeInfo.color);
-
-    // 4. بناء الواجهة
     dom.viewContainer.innerHTML = buildGiftHtml(card, messageText);
 
     bindOpenExperience();
     bindGallery();
     bindVideos();
-
     document.title = card.title || "🎁 هدية خاصة";
 }
 
 function cleanupPrevious() {
     cleanupFns.forEach(fn => { try { fn(); } catch {} });
-    cleanupFns = [];
-    giftImages = []; giftImageCaptions = []; giftVideos = []; opened = false;
+    cleanupFns = []; giftImages = []; giftImageCaptions = []; giftVideos = []; opened = false;
 }
 
 function buildGiftHtml(card, message) {
@@ -149,7 +117,7 @@ function buildMessage(message) {
 
 function buildGallery() {
     const cards = giftImages.map((url, i) => `
-        <article class="tl-gift-flip-card" data-index="${i}">
+        <article class="tl-gift-flip-card ${i === 0 ? 'is-active' : ''}" data-index="${i}">
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
                     <img src="${url}" alt="صورة ${i + 1}" loading="eager" draggable="false">
@@ -167,19 +135,20 @@ function buildGallery() {
 
     return `
     <section class="tl-gift-section tl-gift-section--gallery tl-gift-revealed">
-        <!-- أداة التحكم بالحجم (الشريط) -->
-        <div class="tl-gift-resizer-tool">
-            <div style="font-weight: bold; margin-bottom: 10px; color: #C9617A;">أداة ضبط حجم الصور (للمعاينة فقط)</div>
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-                <label>العرض (Width): <input type="range" id="imgWidthSlider" min="150" max="600" value="300"> <span id="widthVal">300</span>px</label>
-                <label>الطول (Height): <input type="range" id="imgHeightSlider" min="150" max="800" value="400"> <span id="heightVal">400</span>px</label>
+        <div class="tl-gift-coverflow-container">
+            <div class="tl-gift-coverflow-track" id="coverflowTrack">
+                ${cards}
             </div>
         </div>
-
-        <!-- حاوية الصور (بدون أكواد معقدة) -->
-        <div class="tl-gift-simple-gallery">
-            ${cards}
-        </div>
+        
+        ${giftImages.length > 1 ? `
+        <div class="tl-gift-coverflow-nav">
+            <button class="tl-nav-btn prev" id="navPrev"><i class="fa-solid fa-arrow-right"></i></button>
+            <div class="tl-nav-dots" id="navDots">
+                ${giftImages.map((_, i) => `<div class="tl-dot ${i === 0 ? 'active' : ''}" data-index="${i}"></div>`).join("")}
+            </div>
+            <button class="tl-nav-btn next" id="navNext"><i class="fa-solid fa-arrow-left"></i></button>
+        </div>` : ''}
     </section>`;
 }
 
@@ -212,6 +181,11 @@ function bindOpenExperience() {
         cardEl.dataset.giftOpened = "true";
         content.setAttribute("aria-hidden", "false");
         setTimeout(() => { content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }); }, 100);
+        
+        // تفعيل السلايدر بعد فتح الهدية
+        setTimeout(() => {
+            if (window._initCoverflow) window._initCoverflow();
+        }, 200);
     };
 
     box.addEventListener("click", openGift);
@@ -222,35 +196,63 @@ function bindOpenExperience() {
 function bindGallery() {
     if (!giftImages.length) return;
 
-    // ربط أداة تغيير الحجم
-    const wSlider = document.getElementById('imgWidthSlider');
-    const hSlider = document.getElementById('imgHeightSlider');
-    const wVal = document.getElementById('widthVal');
-    const hVal = document.getElementById('heightVal');
-    const gallery = document.querySelector('.tl-gift-simple-gallery');
+    window._initCoverflow = () => {
+        const track = document.getElementById('coverflowTrack');
+        const prevBtn = document.getElementById('navPrev');
+        const nextBtn = document.getElementById('navNext');
+        const dots = document.querySelectorAll('.tl-dot');
+        const cards = document.querySelectorAll('.tl-gift-flip-card');
+        
+        if (!track || !cards.length) return;
+        let currentIndex = 0;
 
-    const updateSize = () => {
-        if (!gallery) return;
-        gallery.style.setProperty('--demo-w', wSlider.value + 'px');
-        gallery.style.setProperty('--demo-h', hSlider.value + 'px');
-        wVal.textContent = wSlider.value;
-        hVal.textContent = hSlider.value;
+        // دالة تحديد الصورة النشطة
+        const setActive = (index) => {
+            if (index < 0 || index >= cards.length) return;
+            currentIndex = index;
+
+            // إزالة التنشيط من الكل
+            cards.forEach(c => c.classList.remove('is-active'));
+            dots.forEach(d => d.classList.remove('active'));
+
+            // إضافة التنشيط للصورة والنقطة المحددة
+            cards[index].classList.add('is-active');
+            if (dots[index]) dots[index].classList.add('active');
+
+            // تحريك الشاشة لجعل الصورة في المنتصف تلقائياً
+            cards[index].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        };
+
+        // أزرار التنقل
+        if (prevBtn) prevBtn.addEventListener('click', () => setActive(currentIndex - 1));
+        if (nextBtn) nextBtn.addEventListener('click', () => setActive(currentIndex + 1));
+
+        // النقاط
+        dots.forEach(dot => {
+            dot.addEventListener('click', () => setActive(parseInt(dot.dataset.index)));
+        });
+
+        // عند الضغط على الصورة، تنشط وتنقلب
+        cards.forEach((card, i) => {
+            card.addEventListener('click', () => {
+                if (currentIndex !== i) {
+                    setActive(i); // إذا كانت غير نشطة، اجعلها نشطة
+                } else {
+                    // إذا كانت نشطة، اقلبها
+                    const willFlip = card.dataset.flipped !== "true";
+                    card.dataset.flipped = willFlip ? "true" : "false";
+                }
+            });
+        });
+        
+        // ضبط الحالة الأولية
+        setActive(0);
     };
 
-    if (wSlider && hSlider) {
-        wSlider.addEventListener('input', updateSize);
-        hSlider.addEventListener('input', updateSize);
-        updateSize(); // تطبيق الحجم الافتراضي
+    // إذا كانت الصفحة مفتوحة مسبقاً (للنظام)
+    if (document.querySelector('.tl-gift-card').dataset.giftOpened === 'true') {
+        setTimeout(window._initCoverflow, 100);
     }
-
-    // تفعيل النقر لقلب الصورة
-    const cards = document.querySelectorAll(".tl-gift-flip-card");
-    cards.forEach(card => {
-        card.addEventListener("click", () => {
-            const willFlip = card.dataset.flipped !== "true";
-            card.dataset.flipped = willFlip ? "true" : "false";
-        });
-    });
 }
 
 function bindVideos() {
