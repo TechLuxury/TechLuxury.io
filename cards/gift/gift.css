@@ -1,27 +1,41 @@
 /* ============================================================
-   🎁 Gift Card — Premium Coverflow Styles
+   🎁 Gift Card — Premium Full-Width Coverflow
    ============================================================ */
 
-html:has(.tl-gift-card), body:has(.tl-gift-card) {
-    /* خلفية داكنة فاخرة مثل الصورة الثانية */
+/* ✅ السر هنا: إلغاء قيود view.css و style.css فقط عندما يكون كرت الهدية موجوداً */
+body.view-page:has(.tl-gift-card) {
+    padding: 0 !important;
     background: linear-gradient(135deg, #4A0E1F 0%, #2D0411 100%) !important;
+}
+
+body.view-page:has(.tl-gift-card) .view-container {
+    max-width: 100vw !important;
+    width: 100vw !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    animation: none !important;
+}
+
+body.view-page:has(.tl-gift-card) .view-container > .tl-gift-card {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* ================= الحاوية الرئيسية ================= */
+.tl-gift-card {
+    position: relative;
+    font-family: "Tajawal", system-ui, sans-serif;
+    direction: rtl;
+    text-align: right;
     color: #fff;
 }
 
-.tl-gift-card {
-    position: relative;
-    max-width: 920px;
-    margin: 0 auto;
-    padding: 2rem 1rem;
-    font-family: "Tajawal", system-ui, sans-serif;
-    direction: rtl;
-    overflow: hidden;
-}
-
-/* Hero Section */
+/* ================= Hero Section ================= */
 .tl-gift-hero {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: 2rem; padding: 4rem 1rem; min-height: 70vh;
+    text-align: center; gap: 2rem; padding: 4rem 1rem; min-height: 100vh;
 }
 .tl-gift-box-stage {
     position: relative; width: 260px; height: 260px; display: flex; align-items: center; justify-content: center;
@@ -40,25 +54,37 @@ html:has(.tl-gift-card), body:has(.tl-gift-card) {
 .tl-gift-subtitle { color: rgba(255,255,255,0.7); font-size: 1rem; }
 .tl-gift-open-btn { padding: 1rem 2.5rem; border-radius: 50px; background: #C9617A; color: white; font-weight: bold; font-size: 1.1rem; border: none; cursor: pointer; margin-top: 1rem; box-shadow: 0 10px 20px rgba(201, 97, 122, 0.4); }
 
-/* Content */
-.tl-gift-content { display: none; }
+/* ================= Content ================= */
+.tl-gift-content { display: none; width: 100%; }
 .tl-gift-card[data-gift-opened="true"] .tl-gift-content { display: block; animation: fadeIn 0.8s ease; }
 
-.tl-gift-section { margin-bottom: 3rem; text-align: center; }
+/* الأقسام العادية (النصوص والفيديوهات) */
+.tl-gift-section { 
+    margin-bottom: 3rem; 
+    text-align: center;
+    padding: 0 20px; /* مسافة أمان للنصوص */
+    max-width: 900px;
+    margin-inline: auto;
+}
 .tl-gift-section-title { color: #E58AA3; font-size: 1.2rem; margin-bottom: 1.5rem; font-weight: 400; letter-spacing: 2px; }
 
 /* Message */
 .tl-gift-message-card { background: rgba(255,255,255,0.05); padding: 2rem; border-radius: 18px; border: 1px solid rgba(255,255,255,0.1); text-align: center; backdrop-filter: blur(10px); }
 .tl-gift-message-text { font-size: 1.1rem; line-height: 1.8; margin: 0; color: #fff; }
 
-/* ✅ Coverflow Gallery (الشكل الدائري الفاخر) */
-.tl-gift-coverflow-container {
-    width: 100vw;
+/* ================= ✅ Coverflow Gallery (عرض كامل) ================= */
+/* إلغاء الحشوة لهذا القسم لكي يأخذ الشاشة كاملة */
+.tl-gift-section--gallery {
+    padding: 0;
     max-width: 100%;
+    margin-inline: 0;
+}
+
+.tl-gift-coverflow-container {
+    width: 100vw; /* عرض الشاشة بالكامل */
     overflow: hidden;
     padding: 20px 0;
-    margin-right: -1rem; /* لتعويض حشوة الكرت */
-    margin-left: -1rem;
+    position: relative;
 }
 
 .tl-gift-coverflow-track {
@@ -66,27 +92,27 @@ html:has(.tl-gift-card), body:has(.tl-gift-card) {
     gap: 15px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scrollbar-width: none; /* إخفاء الشريط */
+    scrollbar-width: none; 
     padding: 0 calc(50vw - 150px); /* توسيط أول وآخر صورة */
     align-items: center;
 }
 
 .tl-gift-coverflow-track::-webkit-scrollbar { display: none; }
 
+/* الكروت (بدون مستطيلات) */
 .tl-gift-flip-card {
-    flex: 0 0 300px; /* عرض الصورة الأساسية */
-    height: 400px;    /* طول الصورة */
+    flex: 0 0 300px; /* العرض */
+    height: 400px;    /* الطول */
     perspective: 1600px;
     border-radius: 24px;
     scroll-snap-align: center;
-    transition: transform 0.5s ease, opacity 0.5s ease, box-shadow 0.5s ease;
+    transition: transform 0.5s ease, opacity 0.5s ease, filter 0.5s ease;
     cursor: pointer;
-    
-    /* الحالة الافتراضية (الصور الجانبية الباهتة) */
     transform: scale(0.85);
     opacity: 0.4;
     filter: blur(2px);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+    background: transparent;
+    box-shadow: none; 
 }
 
 /* الصورة النشطة في المنتصف */
@@ -94,7 +120,7 @@ html:has(.tl-gift-card), body:has(.tl-gift-card) {
     transform: scale(1);
     opacity: 1;
     filter: blur(0);
-    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6); 
     z-index: 2;
 }
 
@@ -103,7 +129,7 @@ html:has(.tl-gift-card), body:has(.tl-gift-card) {
 .tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-inner { transform: rotateY(180deg); }
 
 .tl-gift-flip-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 24px; overflow: hidden; }
-.tl-gift-flip-front { background: #1a1a1a; }
+.tl-gift-flip-front { background: transparent; } 
 .tl-gift-flip-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* الوجه الخلفي للصورة */
@@ -143,6 +169,11 @@ html:has(.tl-gift-card), body:has(.tl-gift-card) {
 
 /* تعديلات الموبايل */
 @media (max-width: 500px) {
-    .tl-gift-flip-card { flex: 0 0 260px; height: 360px; }
-    .tl-gift-coverflow-track { padding: 0 calc(50vw - 130px); }
+    .tl-gift-flip-card { 
+        flex: 0 0 260px; 
+        height: 360px; 
+    }
+    .tl-gift-coverflow-track { 
+        padding: 0 calc(50vw - 130px); 
+    }
 }
