@@ -1,8 +1,8 @@
 /* ============================================================
-   🎁 Gift Card — Luxury Digital Scrapbook (Full Width Fix)
+   🎁 Gift Card — Luxury Digital Scrapbook (Pure CSS Carousel)
    ============================================================ */
 
-/* ✅ السر هنا: تجاوز قيود view.css و style.css فقط لكرت الهدية */
+/* ✅ تجاوز قيود view.css و style.css فقط لكرت الهدية */
 body.view-page:has(.tl-gift-card) {
     padding: 0 !important;
     margin: 0 !important;
@@ -22,7 +22,6 @@ body.view-page:has(.tl-gift-card) .view-container {
     animation: none !important;
 }
 
-/* Soften shared lightbox only within gift pages */
 body:has(.tl-gift-card) #lightbox {
     background: rgba(40, 30, 35, 0.94);
     backdrop-filter: blur(4px);
@@ -33,9 +32,6 @@ body:has(.tl-gift-card) #lightbox img {
     max-height: 82vh;
 }
 
-/* ────────────────────────────────────────────────────────────
-   Palette & base
-   ──────────────────────────────────────────────────────────── */
 .tl-gift-card {
     --tl-bg:        #FAF6F0;
     --tl-cream:     #FFFBF5;
@@ -59,9 +55,9 @@ body:has(.tl-gift-card) #lightbox img {
 
     position: relative;
     width: 100%;
-    max-width: 100%; /* إزالة الحد الأقصى ليأخذ عرض الشاشة */
+    max-width: 100%;
     margin: 0;
-    padding: 0; /* إزالة الحشوة من الحاوية الرئيسية */
+    padding: 0;
     color: var(--tl-text);
     font-family: "Tajawal", "Amiri", system-ui, -apple-system, "Segoe UI", sans-serif;
     direction: rtl;
@@ -115,7 +111,7 @@ body:has(.tl-gift-card) #lightbox img {
     transform: scale(0.55) translateY(-30px);
     opacity: 0;
     pointer-events: none;
-    display: none; /* إخفاء تام بعد الفتح */
+    display: none;
 }
 
 .tl-gift-box {
@@ -200,11 +196,10 @@ body:has(.tl-gift-card) #lightbox img {
 
 @keyframes tlGiftContentIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 
-/* الأقسام الداخلية نضع لها حواف لكي لا يلتصق النص بالحواف */
 .tl-gift-section {
     margin: 2.25rem 0;
-    padding: 0 clamp(1rem, 4vw, 2rem); /* حماية للنصوص */
-    max-width: 900px; /* إبقاء النصوص في المنتصف */
+    padding: 0 clamp(1rem, 4vw, 2rem);
+    max-width: 900px;
     margin-inline: auto;
 }
 .tl-gift-section.tl-gift-reveal { opacity: 0; transform: translate3d(0, 22px, 0); transition: opacity 0.65s ease, transform 0.65s ease; will-change: transform, opacity; }
@@ -214,7 +209,7 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-section-title { display: inline-flex; align-items: center; gap: 0.6rem; font-size: clamp(1.05rem, 2.6vw, 1.18rem); font-weight: 700; color: var(--tl-red); margin: 0; letter-spacing: 0.01em; }
 
 /* ────────────────────────────────────────────────────────────
-   💌 Message — with corner ornaments
+   💌 Message
    ──────────────────────────────────────────────────────────── */
 .tl-gift-message-card {
     position: relative; background: var(--tl-cream); border: 1px solid var(--tl-line); border-radius: var(--tl-radius-md); padding: clamp(1.75rem, 4.5vw, 2.75rem) clamp(1.25rem, 4vw, 2rem); box-shadow: var(--tl-shadow-sm); overflow: hidden;
@@ -228,53 +223,70 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-message-text { margin: 0; font-size: clamp(0.98rem, 2.4vw, 1.08rem); color: var(--tl-text); line-height: 2; white-space: pre-wrap; word-break: break-word; font-weight: 500; max-width: 62ch; }
 
 /* ============================================================
-   🖼 GIFT GALLERY — Premium Large 3D Carousel (Full Width)
+   🖼 GIFT GALLERY — Pure CSS Carousel (بدون أي حسابات)
    ============================================================ */
 
 .tl-gift-section--gallery {
-    margin: 2rem 0;
-    width: 100vw; /* عرض الشاشة بالكامل */
+    width: 100vw;
     max-width: 100vw;
     padding: 0;
+    margin: 2rem 0;
 }
 
-/* Main carousel */
 .tl-gift-carousel {
-    --card-w: clamp(300px, 48vw, 500px);
-    --card-h: min(calc(var(--card-w) * 1.3333), 72svh);
-    --card-gap: clamp(12px, 2.5vw, 20px);
-
     position: relative;
-    width: 100vw; /* عرض الشاشة بالكامل */
-    max-width: 100vw;
-    height: var(--card-h);
-    margin: 0 auto;
+    width: 100vw;
     overflow: hidden;
-    isolation: isolate;
 }
 
-/* Viewport */
 .tl-gift-carousel-viewport {
-    position: relative; width: 100%; height: 100%; overflow: hidden; overscroll-behavior-x: contain; touch-action: pan-y; cursor: grab; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 20px 0;
+    cursor: grab;
 }
-.tl-gift-carousel-viewport:has(.tl-gift-carousel-track.is-dragging) { cursor: grabbing; }
+.tl-gift-carousel-viewport::-webkit-scrollbar { display: none; }
+.tl-gift-carousel-viewport:active { cursor: grabbing; }
 
-/* Moving track */
 .tl-gift-carousel-track {
-    display: flex; flex-direction: row; column-gap: var(--card-gap); height: 100%; direction: ltr; width: max-content; will-change: transform; opacity: 0; transition: transform 0.55s cubic-bezier(.22, .8, .2, 1);
+    display: flex;
+    gap: 20px;
+    /* هذا السطر يضمن توسيط أول وآخر صورة */
+    padding: 0 calc(50vw - 150px);
+    direction: ltr;
 }
-.tl-gift-carousel-track.is-ready { opacity: 1; }
-.tl-gift-carousel-track.is-dragging { transition: none !important; cursor: grabbing; }
 
-/* Individual cards */
+/* الكروت */
 .tl-gift-flip-card {
-    position: relative; flex: 0 0 var(--card-w); width: var(--card-w); height: var(--card-h); perspective: 1600px; border-radius: 22px; box-shadow: 0 18px 48px rgba(61, 44, 51, 0.13); opacity: 0.48; transform: scale(.94); transition: transform .5s cubic-bezier(.22, .8, .2, 1), opacity .45s ease, box-shadow .45s ease; direction: rtl; outline: none; pointer-events: none; user-select: none; -webkit-user-select: none;
+    flex: 0 0 300px;
+    height: 400px;
+    perspective: 1600px;
+    border-radius: 22px;
+    scroll-snap-align: center; /* هذا السطر يجعل المتصفح يوقف الصورة في المنتصف */
+    
+    /* الحالة الافتراضية (الصور الجانبية) */
+    transform: scale(0.85);
+    opacity: 0.4;
+    filter: blur(2px);
+    box-shadow: none;
+    transition: transform 0.5s ease, opacity 0.5s ease, filter 0.5s ease;
+    direction: rtl;
+    cursor: pointer;
 }
-.tl-gift-flip-card.is-adjacent { opacity: .78; transform: scale(.96); }
-.tl-gift-flip-card.is-active { opacity: 1; transform: scale(1); box-shadow: 0 25px 65px rgba(61, 44, 51, .20), 0 5px 18px rgba(201, 97, 122, .08); pointer-events: auto; cursor: pointer; }
+
+/* الصورة النشطة في المنتصف (يتم إضافتها بواسطة IntersectionObserver) */
+.tl-gift-flip-card.is-active {
+    transform: scale(1);
+    opacity: 1;
+    filter: blur(0);
+    box-shadow: 0 25px 65px rgba(61, 44, 51, .20), 0 5px 18px rgba(201, 97, 122, .08);
+}
 
 /* 3D flip */
-.tl-gift-flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .8, .2, 1); }
+.tl-gift-flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .8, .2, 1); }
 .tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-inner { transform: rotateY(180deg); }
 
 /* Front and back */
@@ -296,16 +308,14 @@ body:has(.tl-gift-card) #lightbox img {
    📱 MOBILE
    ============================================================ */
 @media (max-width: 640px) {
-    .tl-gift-carousel { --card-w: clamp(260px, 88vw, 420px); --card-h: min(calc(var(--card-w) * 1.3333), 70svh); --card-gap: 12px; }
-    .tl-gift-flip-card, .tl-gift-flip-face { border-radius: 20px; }
-    .tl-gift-flip-back { padding: 1.25rem; }
-    .tl-gift-flip-caption { font-size: 1rem; }
+    .tl-gift-flip-card { flex: 0 0 260px; height: 360px; }
+    /* تعديل الحشوة للموبايل لتوسيط الصورة بدقة */
+    .tl-gift-carousel-track { padding: 0 calc(50vw - 130px); }
 }
-@media (max-height: 600px) { .tl-gift-carousel { --card-h: 78svh; } }
 @media (prefers-reduced-motion: reduce) { .tl-gift-flip-inner, .tl-gift-carousel-track, .tl-gift-flip-card { transition-duration: .001ms !important; } }
 
 /* ────────────────────────────────────────────────────────────
-   🎬 Videos
+   🎬 Videos & 🎵 Audio & 🎧 Floating BG
    ──────────────────────────────────────────────────────────── */
 .tl-gift-videos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .tl-gift-video-tile { position: relative; aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: var(--tl-radius-md); overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #3A2730, #5A3A44); color: #fff; box-shadow: var(--tl-shadow-sm); transition: transform 0.3s ease, box-shadow 0.3s ease; }
@@ -316,7 +326,6 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-video-tile:hover .tl-gift-video-play { transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4); }
 .tl-gift-video-title { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.75rem 1rem; font-size: 0.85rem; font-weight: 600; text-align: start; color: #fff; z-index: 2; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
 
-/* Modal */
 .tl-gift-video-modal { position: fixed; inset: 0; z-index: 10000; background: rgba(30, 20, 25, 0.94); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 1rem; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
 .tl-gift-video-modal.tl-gift-active { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.3s ease, visibility 0s; }
 .tl-gift-video-modal-inner { position: relative; width: 100%; max-width: 960px; aspect-ratio: 16 / 9; background: #000; border-radius: var(--tl-radius-md); overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); transform: scale(0.96); transition: transform 0.3s ease; }
@@ -325,9 +334,6 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-video-modal-close { position: absolute; top: 12px; left: 12px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.94); color: var(--tl-red-deep); font-size: 1.15rem; cursor: pointer; z-index: 10; display: flex; align-items: center; justify-content: center; transition: transform 0.2s ease, background 0.2s ease; }
 .tl-gift-video-modal-close:hover { background: #fff; transform: scale(1.05); }
 
-/* ────────────────────────────────────────────────────────────
-   🎵 Audio playlist
-   ──────────────────────────────────────────────────────────── */
 .tl-gift-playlist { background: var(--tl-cream); border: 1px solid var(--tl-line); border-radius: var(--tl-radius-md); padding: 1.1rem; box-shadow: var(--tl-shadow-sm); }
 .tl-gift-playlist-controls { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem; border-radius: var(--tl-radius-sm); background: rgba(250, 246, 240, 0.85); margin-bottom: 0.85rem; }
 .tl-gift-ctrl { border: 0; background: transparent; color: var(--tl-red); font-size: 1.05rem; cursor: pointer; padding: 0.4rem 0.55rem; border-radius: 50%; transition: background 0.2s ease; }
@@ -351,9 +357,6 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-playlist-item:hover .tl-gift-track-play { opacity: 1; background: rgba(201, 97, 122, 0.1); }
 .tl-gift-playlist-item.tl-gift-track-active .tl-gift-track-play { opacity: 1; background: var(--tl-red); color: #fff; }
 
-/* ────────────────────────────────────────────────────────────
-   🎧 Floating BG music
-   ──────────────────────────────────────────────────────────── */
 .tl-gift-bgmusic { position: fixed; bottom: 22px; left: 22px; z-index: 9000; display: flex; align-items: flex-end; gap: 0.5rem; animation: tlGiftSlideInLeft 0.5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes tlGiftSlideInLeft { from { transform: translateX(-20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 .tl-gift-bgmusic-bar { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -366,9 +369,6 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-bgmusic-label { font-size: 0.75rem; font-weight: 700; color: var(--tl-red-deep); }
 .tl-gift-bgmusic-vol { width: 110px; accent-color: var(--tl-red); cursor: pointer; }
 
-/* ────────────────────────────────────────────────────────────
-   ❤️ Footer & floating hearts
-   ──────────────────────────────────────────────────────────── */
 .tl-gift-footer { text-align: center; padding: 2rem 0 0.5rem; }
 .tl-gift-footer-inner { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--tl-text-muted); font-size: 0.9rem; }
 .tl-gift-footer-heart { color: var(--tl-red); font-size: 1.05rem; }
