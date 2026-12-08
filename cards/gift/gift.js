@@ -233,16 +233,22 @@ function buildMessage(message) {
 
 function buildGallery() {
     const n = giftImages.length;
-    const cards = giftImages.map((url, i) => `
+    const cards = giftImages.map((url, i) => {
+        // التحقق مما إذا كانت الصورة تحتوي على كلام
+        const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
+
+        return `
         <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}"
                  data-index="${i}" data-flipped="false"
                  tabindex="${i === 0 ? "0" : "-1"}"
                  role="button"
-                 aria-label="صورة ${i + 1} — انقر لقراءة الرسالة">
+                 aria-label="صورة ${i + 1}${hasCaption ? " — انقر لقراءة الرسالة" : ""}">
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
                     <img src="${url}" alt="صورة ${i + 1}" loading="${i < 3 ? "eager" : "lazy"}" draggable="false">
-                    <span class="tl-gift-flip-hint" aria-hidden="true"><i class="fa-solid fa-rotate"></i></span>
+                    
+                    ${hasCaption ? `<span class="tl-gift-flip-hint">اضغط على الصورة لرؤية ما تحمله</span>` : ""}
+                    
                 </div>
                 <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
                     <div class="tl-gift-flip-back-inner">
@@ -253,7 +259,7 @@ function buildGallery() {
                 </div>
             </div>
         </article>
-    `).join("");
+    `}).join("");
 
     return `
     <section class="tl-gift-section tl-gift-section--gallery tl-gift-reveal tl-gift-revealed" id="tl-gift-section-gallery">
@@ -506,10 +512,8 @@ function bindGallery() {
     const updateActiveState = (newIndex) => {
         activeIndex = newIndex;
         cards.forEach((card, i) => {
-            // Reset classes
             card.classList.remove("is-active", "is-prev", "is-next");
             
-            // Apply layout classes
             if (i === newIndex) {
                 card.classList.add("is-active");
                 card.setAttribute("tabindex", "0");
@@ -519,7 +523,7 @@ function bindGallery() {
                 else if (i === newIndex + 1) card.classList.add("is-next");
             }
 
-            // Auto-flip back to front if not the active card
+            // إعادة الصورة للوجه الأمامي إذا لم تعد في المنتصف
             if (i !== newIndex && card.dataset.flipped === "true") {
                 card.dataset.flipped = "false";
                 card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
@@ -531,8 +535,12 @@ function bindGallery() {
         const onTap = (e) => {
             if (Date.now() < carouselSuppressClickUntil) return;
             
-            // Only allow flipping if it's the active center card
+            // لا تفعل شيئاً إذا لم تكن البطاقة النشطة
             if (i !== activeIndex) return;
+
+            // منع القلب إذا لم تكن هناك رسالة
+            const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
+            if (!hasCaption) return;
 
             const willFlip = card.dataset.flipped !== "true";
             card.dataset.flipped = willFlip ? "true" : "false";
@@ -564,12 +572,11 @@ function bindGallery() {
         });
     });
 
-    // Suppress accidental taps right after a swipe/scroll
+    // منع القلب أثناء وبعد السحب فوراً
     const onScroll = () => { carouselSuppressClickUntil = Date.now() + 220; };
     viewport.addEventListener("scroll", onScroll, { passive: true });
     cleanupFns.push(() => viewport.removeEventListener("scroll", onScroll));
 
-    // IntersectionObserver to track the center card
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
@@ -584,9 +591,9 @@ function bindGallery() {
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
     
-    // Initialize first state
     updateActiveState(0);
 }
+
 
 /* ────────────────────────────────────────────────────────────
    Videos
