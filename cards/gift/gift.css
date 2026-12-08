@@ -244,8 +244,6 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-section.tl-gift-reveal.tl-gift-revealed {
     opacity: 1; transform: translate3d(0,0,0); filter: blur(0);
 }
-
-/* Light band modifier */
 .tl-gift-section--light {
     margin: 1.5rem 0;
     padding-top: clamp(2.5rem,6vw,4rem);
@@ -261,7 +259,6 @@ body:has(.tl-gift-card) #lightbox img {
     border-top: 1px solid rgba(212,163,116,.18);
     border-bottom: 1px solid rgba(212,163,116,.18);
 }
-
 .tl-gift-section-head {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 1.25rem;
@@ -279,7 +276,7 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-section--light .tl-gift-section-title i { color: var(--tl-rose-gold-deep); }
 
 /* ────────────────────────────────────────────────────────────
-   LETTER — on light band
+   LETTER
    ──────────────────────────────────────────────────────────── */
 .tl-gift-message-card {
     position: relative;
@@ -336,18 +333,14 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* ────────────────────────────────────────────────────────────
-   GALLERY — dark carousel
+   GALLERY — Layered 3D Deck (Minimalist, No Frames)
    ──────────────────────────────────────────────────────────── */
 .tl-gift-section--gallery {
     width: 100vw; max-width: 100vw; padding: 0;
     margin: 2.5rem 0; position: relative;
 }
 .tl-gift-carousel {
-    position: relative; width: 100vw; overflow: hidden; padding: .5rem 0;
-}
-.tl-gift-carousel:not(.is-single) .tl-gift-carousel-viewport {
-    -webkit-mask-image: linear-gradient(90deg,transparent 0%,#000 6%,#000 94%,transparent 100%);
-    mask-image: linear-gradient(90deg,transparent 0%,#000 6%,#000 94%,transparent 100%);
+    position: relative; width: 100vw; overflow: hidden; padding: 1rem 0;
 }
 .tl-gift-carousel-viewport {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
@@ -356,87 +349,146 @@ body:has(.tl-gift-card) #lightbox img {
 }
 .tl-gift-carousel-viewport::-webkit-scrollbar { display: none; }
 .tl-gift-carousel-viewport:active { cursor: grabbing; }
+
 .tl-gift-carousel-track {
-    display: flex; gap: 22px;
-    padding: 0 calc(50vw - 150px);
+    display: flex;
+    align-items: center;
+    gap: 0; /* No gap, they tuck under each other */
+    padding: 0 calc(50vw - 38vw); /* Center the first/last based on card width */
     direction: ltr;
+    perspective: 1200px;
 }
 
+/* ── The Cards ── */
 .tl-gift-flip-card {
     position: relative;
-    flex: 0 0 300px; height: 400px;
-    perspective: 1600px; border-radius: 22px;
+    flex: 0 0 76vw;
+    max-width: 380px;
+    aspect-ratio: 3 / 4;
+    border-radius: 20px;
     scroll-snap-align: center;
-    transform: scale(.82) translateY(8px);
-    opacity: .42;
-    filter: blur(2.5px) brightness(.75) saturate(.85);
-    box-shadow: none;
+    direction: rtl;
+    cursor: pointer;
+    outline: none;
+    /* Smooth transitions for the layer swapping */
     transition:
-        transform .7s var(--tl-ease-out),
-        opacity .55s ease, filter .6s ease, box-shadow .7s ease;
-    direction: rtl; cursor: pointer;
+        transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+        opacity 0.65s ease,
+        filter 0.65s ease,
+        z-index 0s linear 0.3s; /* Delay z-index until halfway through transform */
 }
+
+/* Inactive Neighbors */
+.tl-gift-flip-card.is-prev {
+    transform: scale(0.82) translateX(32%);
+    opacity: 0.45;
+    filter: blur(2px) brightness(0.6);
+    z-index: 1;
+}
+.tl-gift-flip-card.is-next {
+    transform: scale(0.82) translateX(-32%);
+    opacity: 0.45;
+    filter: blur(2px) brightness(0.6);
+    z-index: 1;
+}
+
+/* Active Center Card */
 .tl-gift-flip-card.is-active {
-    transform: scale(1) translateY(0);
-    opacity: 1; filter: blur(0) brightness(1) saturate(1);
-    box-shadow:
-        0 30px 70px rgba(0,0,0,.6),
-        0 0 0 1px rgba(212,163,116,.3),
-        0 0 80px rgba(212,163,116,.12);
+    transform: scale(1) translateX(0);
+    opacity: 1;
+    filter: blur(0) brightness(1);
+    z-index: 3;
+    transition:
+        transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
+        opacity 0.65s ease,
+        filter 0.65s ease,
+        z-index 0s linear 0s;
 }
-.tl-gift-flip-card:focus-visible { outline: 2px solid var(--tl-rose-gold); outline-offset: 6px; }
 
+.tl-gift-flip-card:focus-visible {
+    outline: 2px solid var(--tl-rose-gold);
+    outline-offset: 8px;
+}
+
+/* 3D Flip Container */
 .tl-gift-flip-inner {
-    position: relative; width: 100%; height: 100%;
+    position: relative;
+    width: 100%; height: 100%;
     transform-style: preserve-3d;
-    transition: transform .85s var(--tl-ease-out);
+    transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-inner { transform: rotateY(180deg); }
+.tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-inner {
+    transform: rotateY(180deg);
+}
 
+/* Faces */
 .tl-gift-flip-face {
     position: absolute; inset: 0;
-    width: 100%; height: 100%; border-radius: 22px; overflow: hidden;
+    width: 100%; height: 100%;
+    border-radius: 20px; overflow: hidden;
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
+
+/* Front Face — Pure image, no frames */
 .tl-gift-flip-front {
-    background: linear-gradient(145deg,#F7EFE6,#E8D4BC);
-    padding: 5px; border: 1px solid rgba(212,163,116,.35);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+    /* No padding, no borders, no background */
+    background: transparent;
 }
 .tl-gift-flip-front img {
     display: block; width: 100%; height: 100%;
-    object-fit: cover; object-position: center; border-radius: 17px;
+    object-fit: cover; object-position: center;
+    border-radius: 20px;
     pointer-events: none; user-select: none; -webkit-user-drag: none;
+    /* Soft, natural shadow to separate from dark background */
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    transition: box-shadow 0.6s ease;
 }
-.tl-gift-expand-hint {
-    position: absolute; bottom: 14px; right: 14px;
-    width: 34px; height: 34px; border-radius: 50%;
-    background: rgba(10,8,12,.72); backdrop-filter: blur(6px);
-    border: 1px solid rgba(212,163,116,.4);
+.tl-gift-flip-card.is-active .tl-gift-flip-front img {
+    box-shadow: 0 24px 60px rgba(0,0,0,0.8), 0 0 40px rgba(212,163,116,0.1);
+}
+
+/* Subtle visual cue on the active card */
+.tl-gift-flip-hint {
+    position: absolute;
+    bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(10,8,12,0.6); backdrop-filter: blur(4px);
     color: var(--tl-champagne);
     display: flex; align-items: center; justify-content: center;
-    font-size: .75rem;
-    opacity: 0; transition: opacity .3s ease;
-    pointer-events: none; z-index: 3;
+    font-size: 0.8rem;
+    opacity: 0; pointer-events: none; z-index: 2;
+    transition: opacity 0.4s ease;
 }
-.tl-gift-flip-card.is-active .tl-gift-expand-hint { opacity: .85; }
-.tl-gift-flip-card.is-active:hover .tl-gift-expand-hint { opacity: 1; }
+.tl-gift-flip-card.is-active .tl-gift-flip-hint {
+    opacity: 0.8;
+    animation: tlHintPulse 2s infinite;
+}
+.tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-hint {
+    opacity: 0;
+    animation: none;
+}
+@keyframes tlHintPulse {
+    0%, 100% { transform: translateX(-50%) scale(1); }
+    50%      { transform: translateX(-50%) scale(1.1); }
+}
 
+/* Back Face — Beautiful dark surface */
 .tl-gift-flip-back {
     transform: rotateY(180deg);
     background:
-        radial-gradient(circle at 22% 18%,rgba(212,163,116,.18),transparent 55%),
-        linear-gradient(145deg,#2A1F2A 0%,#1C1418 50%,#0E090C 100%);
-    border: 1px solid rgba(212,163,116,.3);
+        radial-gradient(circle at 25% 20%, rgba(212,163,116,0.15), transparent 60%),
+        linear-gradient(145deg, #2A1F2A 0%, #1C1418 50%, #0E090C 100%);
     color: var(--tl-champagne);
     display: flex; align-items: center; justify-content: center;
     padding: 2rem;
-    box-shadow: inset 0 1px 0 rgba(212,163,116,.15);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    border: 1px solid rgba(212,163,116,0.25);
 }
 .tl-gift-flip-back::before,
 .tl-gift-flip-back::after {
     content: ""; position: absolute; width: 44px; height: 44px;
-    border-color: rgba(212,163,116,.55); pointer-events: none;
+    border-color: rgba(212,163,116,0.5); pointer-events: none;
 }
 .tl-gift-flip-back::before {
     top: 16px; right: 16px;
@@ -449,7 +501,7 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-flip-back-inner {
     position: relative; z-index: 2;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: .85rem; max-width: 92%;
+    text-align: center; gap: 0.85rem; max-width: 92%;
 }
 .tl-gift-flip-quote {
     font-family: "Amiri",serif; font-size: 2.6rem; line-height: .8;
@@ -463,32 +515,8 @@ body:has(.tl-gift-card) #lightbox img {
     word-break: break-word;
 }
 
-/* Caption button — sibling of flip-inner, only visible on active card */
-.tl-gift-caption-btn {
-    position: absolute; bottom: 12px; inset-inline-start: 12px;
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 12px; border-radius: 999px;
-    background: rgba(20,16,26,.85); backdrop-filter: blur(8px);
-    border: 1px solid rgba(212,163,116,.35);
-    color: var(--tl-champagne);
-    font-size: .72rem; font-weight: 600; font-family: inherit;
-    cursor: pointer;
-    opacity: 0; pointer-events: none;
-    transition: opacity .3s ease, background .3s ease, transform .25s ease;
-    z-index: 6;
-}
-.tl-gift-flip-card.is-active .tl-gift-caption-btn { opacity: 1; pointer-events: auto; }
-.tl-gift-caption-btn:hover { background: rgba(212,163,116,.22); transform: translateY(-1px); }
-.tl-gift-caption-btn:focus-visible { outline: 2px solid var(--tl-rose-gold); outline-offset: 2px; }
-.tl-gift-caption-btn .fa-arrow-rotate-left,
-.tl-gift-caption-btn .tl-gift-caption-btn-back-label { display: none; }
-.tl-gift-flip-card[data-flipped="true"] .tl-gift-caption-btn .fa-quote-right,
-.tl-gift-flip-card[data-flipped="true"] .tl-gift-caption-btn .tl-gift-caption-btn-label { display: none; }
-.tl-gift-flip-card[data-flipped="true"] .tl-gift-caption-btn .fa-arrow-rotate-left,
-.tl-gift-flip-card[data-flipped="true"] .tl-gift-caption-btn .tl-gift-caption-btn-back-label { display: inline; }
-
 /* ────────────────────────────────────────────────────────────
-   VIDEOS — on light band (dark tiles for contrast)
+   VIDEOS
    ──────────────────────────────────────────────────────────── */
 .tl-gift-videos-grid {
     display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 14px;
@@ -588,7 +616,7 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-video-modal-close:focus-visible { outline: 2px solid var(--tl-champagne); outline-offset: 2px; }
 
 /* ────────────────────────────────────────────────────────────
-   AUDIO — dark section
+   AUDIO
    ──────────────────────────────────────────────────────────── */
 .tl-gift-playlist {
     background: linear-gradient(160deg,#14101A 0%,#0E0B10 100%);
@@ -705,7 +733,7 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* ────────────────────────────────────────────────────────────
-   MINI AUDIO PLAYER — persistent control
+   MINI AUDIO PLAYER
    ──────────────────────────────────────────────────────────── */
 .tl-gift-card .tl-gift-mini-player {
     position: fixed;
@@ -753,7 +781,7 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* ────────────────────────────────────────────────────────────
-   BACKGROUND MUSIC (floating)
+   BACKGROUND MUSIC
    ──────────────────────────────────────────────────────────── */
 .tl-gift-bgmusic {
     position: fixed; bottom: 22px; left: 22px; z-index: 9000;
@@ -826,7 +854,7 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-bgmusic-vol { width: 120px; accent-color: var(--tl-rose-gold); cursor: pointer; }
 
 /* ────────────────────────────────────────────────────────────
-   FOOTER — warm light close
+   FOOTER
    ──────────────────────────────────────────────────────────── */
 .tl-gift-footer {
     text-align: center;
@@ -851,7 +879,7 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* ────────────────────────────────────────────────────────────
-   SECTION NAV — side dots
+   SECTION NAV
    ──────────────────────────────────────────────────────────── */
 .tl-gift-card .tl-gift-section-nav {
     position: fixed;
@@ -916,8 +944,7 @@ body:has(.tl-gift-card) #lightbox img {
     .tl-gift-section-nav { display: none; }
 }
 @media (max-width: 640px) {
-    .tl-gift-flip-card { flex: 0 0 260px; height: 360px; }
-    .tl-gift-carousel-track { padding: 0 calc(50vw - 130px); gap: 16px; }
+    .tl-gift-carousel-track { padding: 0 calc(50vw - 38vw); }
     .tl-gift-section { margin: 2rem 0; }
     .tl-gift-videos-grid { grid-template-columns: 1fr; }
     .tl-gift-bgmusic { bottom: 18px; left: 18px; }
@@ -931,8 +958,8 @@ body:has(.tl-gift-card) #lightbox img {
 }
 @media (min-width: 900px) {
     .tl-gift-section { padding: 0 clamp(1.5rem,4vw,2.5rem); }
-    .tl-gift-flip-card { flex: 0 0 320px; height: 420px; }
-    .tl-gift-carousel-track { padding: 0 calc(100vw / 2 - 160px); }
+    .tl-gift-flip-card { flex: 0 0 380px; }
+    .tl-gift-carousel-track { padding: 0 calc(50vw - 190px); }
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -941,7 +968,8 @@ body:has(.tl-gift-card) #lightbox img {
 @media (prefers-reduced-motion: reduce) {
     .tl-gift-box-stage,
     .tl-gift-footer-heart,
-    .tl-gift-bgmusic--playing .tl-gift-bgmusic-btn::after {
+    .tl-gift-bgmusic--playing .tl-gift-bgmusic-btn::after,
+    .tl-gift-flip-hint {
         animation: none !important;
     }
     .tl-gift-flip-inner, .tl-gift-carousel-track, .tl-gift-flip-card,
