@@ -1,5 +1,5 @@
 // ============================================================
-// 🎁 Gift Card — Interactive Digital Gift Experience
+// 🎁 Gift Card — Interactive Digital Gift Experience (Refined)
 // ============================================================
 
 import {
@@ -26,13 +26,16 @@ const audioManager = (() => {
         },
         toggleBackground() {
             if (!bgEl) return;
-            if (bgEl.paused) { bgUserPaused = false; bgEl.play().catch(() => {}); } else { bgUserPaused = true; bgEl.pause(); }
+            if (bgEl.paused) { bgUserPaused = false; bgEl.play().catch(() => {}); }
+            else { bgUserPaused = true; bgEl.pause(); }
         },
         registerForeground(el) {
             if (!el || foregrounds.has(el)) return;
             foregrounds.add(el);
             el._tlOnPlay = () => {
-                for (const other of foregrounds) { if (other !== el && !other.paused) { try { other.pause(); } catch {} } }
+                for (const other of foregrounds) {
+                    if (other !== el && !other.paused) { try { other.pause(); } catch {} }
+                }
                 if (bgEl && !bgEl.paused) { bgWasPlaying = true; bgEl.pause(); }
             };
             el._tlOnStop = () => {
@@ -51,7 +54,10 @@ const audioManager = (() => {
         unregisterForeground(el) {
             if (!el || !foregrounds.has(el)) return;
             if (el._tlOnPlay) el.removeEventListener("play", el._tlOnPlay);
-            if (el._tlOnStop) { el.removeEventListener("pause", el._tlOnStop); el.removeEventListener("ended", el._tlOnStop); }
+            if (el._tlOnStop) {
+                el.removeEventListener("pause", el._tlOnStop);
+                el.removeEventListener("ended", el._tlOnStop);
+            }
             foregrounds.delete(el);
         },
         destroy() {
@@ -70,7 +76,17 @@ let opened = false;
 let cleanupFns = [];
 let carouselSuppressClickUntil = 0;
 
-const DEFAULT_CAPTIONS = ["لحظات لا تُنسى… محفوظة إلى الأبد.", "ابتسامة تبقى في القلب مهما طال الزمن.", "هنا كان الحب أوضح ما يكون.", "ذكرى صغيرة… أثرها لا يزول.", "بين طيّات هذه الصورة، نبض قلب.", "لحظة نادرة… تستحق أن تُروى.", "كل التفاصيل هنا قالت: كنّا سعداء.", "وما زالت الحكاية تُروى من جديد."];
+const DEFAULT_CAPTIONS = [
+    "لحظات لا تُنسى… محفوظة إلى الأبد.",
+    "ابتسامة تبقى في القلب مهما طال الزمن.",
+    "هنا كان الحب أوضح ما يكون.",
+    "ذكرى صغيرة… أثرها لا يزول.",
+    "بين طيّات هذه الصورة، نبض قلب.",
+    "لحظة نادرة… تستحق أن تُروى.",
+    "كل التفاصيل هنا قالت: كنّا سعداء.",
+    "وما زالت الحكاية تُروى من جديد."
+];
+
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function render(card, cardId, key) {
@@ -87,7 +103,8 @@ export async function render(card, cardId, key) {
     if (typeof card.message === "string") {
         messageText = card.message;
     } else if (card.message?.ciphertext && state.currentEncryptionKey) {
-        try { messageText = await decryptText(card.message.ciphertext, card.message.iv, state.currentEncryptionKey); } catch { messageText = "⚠️ تعذّر فك تشفير الرسالة"; }
+        try { messageText = await decryptText(card.message.ciphertext, card.message.iv, state.currentEncryptionKey); }
+        catch { messageText = "⚠️ تعذّر فك تشفير الرسالة"; }
     }
 
     const imageSrc = Array.isArray(card.images) ? card.images : [];
@@ -117,7 +134,12 @@ export async function render(card, cardId, key) {
         if (!url) return null;
         let cover = null;
         if (typeof a === "object" && a.cover) cover = await loadEncryptedImage(a.cover, state.currentEncryptionKey).catch(() => null);
-        return { url, title: (typeof a === "object" && a && a.title) || `مقطع ${i + 1}`, artist: (typeof a === "object" && a && a.artist) || "", cover };
+        return {
+            url,
+            title: (typeof a === "object" && a && a.title) || `مقطع ${i + 1}`,
+            artist: (typeof a === "object" && a && a.artist) || "",
+            cover
+        };
     }));
     audioTracks = audioResults.filter(Boolean);
 
@@ -131,6 +153,7 @@ export async function render(card, cardId, key) {
     bindGallery();
     bindVideos();
     bindAudioList();
+    bindSectionNav();
     setupScrollReveal();
 
     document.title = card.title || "🎁 هدية خاصة";
@@ -138,13 +161,22 @@ export async function render(card, cardId, key) {
 
 function cleanupPrevious() {
     cleanupFns.forEach(fn => { try { fn(); } catch {} });
-    cleanupFns = []; audioManager.destroy();
+    cleanupFns = [];
+    audioManager.destroy();
     document.body.style.overflow = "";
     giftImages = []; giftImageCaptions = []; carouselSuppressClickUntil = 0;
     giftVideos = []; audioTracks = []; bgMusicUrl = null; opened = false;
+    document.querySelectorAll(".tl-gift-heart-float").forEach(h => h.remove());
 }
 
 function buildGiftHtml(card, message) {
+    const navItems = [];
+    if (message) navItems.push({ id: "tl-gift-section-letter", label: "الرسالة" });
+    if (giftImages.length) navItems.push({ id: "tl-gift-section-gallery", label: "الصور" });
+    if (giftVideos.length) navItems.push({ id: "tl-gift-section-videos", label: "الفيديوهات" });
+    if (audioTracks.length) navItems.push({ id: "tl-gift-section-audio", label: "الموسيقى" });
+    navItems.push({ id: "tl-gift-section-footer", label: "الختام" });
+
     return `
     <div class="tl-gift-card" data-gift-opened="false">
         <section class="tl-gift-hero">
@@ -165,7 +197,9 @@ function buildGiftHtml(card, message) {
                 <span class="tl-gift-label"><i class="fa-solid fa-gift"></i> كرت هدية</span>
                 <h1 class="tl-gift-title">${escapeHtml(card.title) || "🎁 هدية خاصة 🎁"}</h1>
                 <p class="tl-gift-subtitle">أُهديت إليك بكل الحب — اضغط على الصندوق لبدء التجربة</p>
-                <button type="button" class="tl-gift-open-btn" id="tlGiftOpenBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> افتح الهدية</button>
+                <button type="button" class="tl-gift-open-btn" id="tlGiftOpenBtn">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> افتح الهدية
+                </button>
             </div>
         </section>
         <div class="tl-gift-content" id="tlGiftContent" aria-hidden="true">
@@ -177,24 +211,38 @@ function buildGiftHtml(card, message) {
         </div>
         ${bgMusicUrl ? buildBgMusicUi() : ""}
         ${buildVideoModal()}
+        ${buildMiniPlayer()}
+        ${navItems.length > 1 ? buildSectionNav(navItems) : ""}
     </div>`;
 }
 
 function buildMessage(message) {
     return `
-    <section class="tl-gift-section">
-        <div class="tl-gift-section-head"><h3 class="tl-gift-section-title"><i class="fa-solid fa-envelope-open-text"></i> رسالة خاصة</h3></div>
-        <div class="tl-gift-message-card"><div class="tl-gift-message-inner"><span class="tl-gift-message-icon">💌</span><p class="tl-gift-message-text">${escapeHtml(message)}</p></div></div>
+    <section class="tl-gift-section tl-gift-section--light" id="tl-gift-section-letter">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title"><i class="fa-solid fa-envelope-open-text"></i> رسالة خاصة</h3>
+        </div>
+        <div class="tl-gift-message-card">
+            <div class="tl-gift-message-inner">
+                <span class="tl-gift-message-icon">💌</span>
+                <p class="tl-gift-message-text">${escapeHtml(message)}</p>
+            </div>
+        </div>
     </section>`;
 }
 
 function buildGallery() {
     const n = giftImages.length;
     const cards = giftImages.map((url, i) => `
-        <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}" data-index="${i}" data-flipped="false" tabindex="${i === 0 ? "0" : "-1"}" role="button" aria-pressed="false">
+        <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}"
+                 data-index="${i}" data-flipped="false"
+                 tabindex="${i === 0 ? "0" : "-1"}"
+                 role="button"
+                 aria-label="صورة ${i + 1} — انقر للعرض الكامل">
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
                     <img src="${url}" alt="صورة ${i + 1}" loading="${i < 3 ? "eager" : "lazy"}" draggable="false">
+                    <span class="tl-gift-expand-hint" aria-hidden="true"><i class="fa-solid fa-expand"></i></span>
                 </div>
                 <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
                     <div class="tl-gift-flip-back-inner">
@@ -204,11 +252,17 @@ function buildGallery() {
                     </div>
                 </div>
             </div>
+            <button type="button" class="tl-gift-caption-btn" aria-label="قراءة الرسالة" aria-pressed="false">
+                <i class="fa-solid fa-quote-right"></i>
+                <span class="tl-gift-caption-btn-label">الرسالة</span>
+                <i class="fa-solid fa-arrow-rotate-left"></i>
+                <span class="tl-gift-caption-btn-back-label">رجوع</span>
+            </button>
         </article>
     `).join("");
 
     return `
-    <section class="tl-gift-section tl-gift-section--gallery tl-gift-reveal tl-gift-revealed">
+    <section class="tl-gift-section tl-gift-section--gallery tl-gift-reveal tl-gift-revealed" id="tl-gift-section-gallery">
         <div class="tl-gift-carousel${n > 1 ? "" : " is-single"}" id="tlGiftCarousel">
             <div class="tl-gift-carousel-viewport" id="tlGiftCarouselViewport">
                 <div class="tl-gift-carousel-track" id="tlGiftCarouselTrack">${cards}</div>
@@ -219,11 +273,13 @@ function buildGallery() {
 
 function buildVideos() {
     return `
-    <section class="tl-gift-section">
-        <div class="tl-gift-section-head"><h3 class="tl-gift-section-title"><i class="fa-solid fa-video"></i> الفيديوهات (${giftVideos.length})</h3></div>
+    <section class="tl-gift-section tl-gift-section--light" id="tl-gift-section-videos">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title"><i class="fa-solid fa-video"></i> الفيديوهات (${giftVideos.length})</h3>
+        </div>
         <div class="tl-gift-videos-grid">
             ${giftVideos.map((v, i) => `
-                <button type="button" class="tl-gift-video-tile" data-index="${i}" style="--i:${i}">
+                <button type="button" class="tl-gift-video-tile" data-index="${i}" style="--i:${i}" aria-label="تشغيل ${escapeHtml(v.title)}">
                     <video class="tl-gift-video-thumb" src="${v.url}#t=0.1" preload="metadata" muted playsinline aria-hidden="true"></video>
                     <span class="tl-gift-video-scrim" aria-hidden="true"></span>
                     <span class="tl-gift-video-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span>
@@ -236,8 +292,10 @@ function buildVideos() {
 
 function buildAudioListHtml() {
     return `
-    <section class="tl-gift-section">
-        <div class="tl-gift-section-head"><h3 class="tl-gift-section-title"><i class="fa-solid fa-music"></i> قائمة التشغيل (${audioTracks.length})</h3></div>
+    <section class="tl-gift-section" id="tl-gift-section-audio">
+        <div class="tl-gift-section-head">
+            <h3 class="tl-gift-section-title"><i class="fa-solid fa-music"></i> قائمة التشغيل (${audioTracks.length})</h3>
+        </div>
         <div class="tl-gift-playlist">
             <div class="tl-gift-playlist-controls">
                 <button type="button" class="tl-gift-ctrl" data-audio-ctrl="prev" aria-label="السابق"><i class="fa-solid fa-backward-step"></i></button>
@@ -245,12 +303,14 @@ function buildAudioListHtml() {
                 <button type="button" class="tl-gift-ctrl" data-audio-ctrl="next" aria-label="التالي"><i class="fa-solid fa-forward-step"></i></button>
                 <div class="tl-gift-playlist-progress">
                     <div class="tl-gift-playlist-bar" id="tlGiftAudioBar"><div class="tl-gift-playlist-fill" id="tlGiftAudioFill"></div></div>
-                    <div class="tl-gift-playlist-times"><span id="tlGiftAudioCurrent">0:00</span><span id="tlGiftAudioDuration">0:00</span></div>
+                    <div class="tl-gift-playlist-times">
+                        <span id="tlGiftAudioCurrent">0:00</span><span id="tlGiftAudioDuration">0:00</span>
+                    </div>
                 </div>
             </div>
             <ul class="tl-gift-playlist-items">
                 ${audioTracks.map((t, i) => `
-                    <li class="tl-gift-playlist-item" data-index="${i}" role="button" tabindex="0">
+                    <li class="tl-gift-playlist-item" data-index="${i}" role="button" tabindex="0" style="--i:${i}" aria-label="تشغيل ${escapeHtml(t.title)}">
                         <span class="tl-gift-track-cover">${t.cover ? `<img src="${t.cover}" alt="">` : `<i class="fa-solid fa-music"></i>`}</span>
                         <span class="tl-gift-track-meta">
                             <span class="tl-gift-track-title">${escapeHtml(t.title)}</span>
@@ -266,7 +326,13 @@ function buildAudioListHtml() {
 }
 
 function buildFooter() {
-    return `<section class="tl-gift-section tl-gift-footer"><div class="tl-gift-footer-inner"><span class="tl-gift-footer-heart">♥</span><span class="tl-gift-footer-text">من أجلك، بكل الحب</span></div></section>`;
+    return `
+    <section class="tl-gift-section tl-gift-section--light tl-gift-footer" id="tl-gift-section-footer">
+        <div class="tl-gift-footer-inner">
+            <span class="tl-gift-footer-heart">♥</span>
+            <span class="tl-gift-footer-text">من أجلك، بكل الحب</span>
+        </div>
+    </section>`;
 }
 
 function buildBgMusicUi() {
@@ -274,32 +340,58 @@ function buildBgMusicUi() {
     <div class="tl-gift-bgmusic" id="tlGiftBgMusic" aria-live="polite">
         <audio id="tlGiftBgAudio" loop preload="auto"></audio>
         <div class="tl-gift-bgmusic-bar">
-            <button type="button" class="tl-gift-bgmusic-btn" id="tlGiftBgToggle" aria-label="تشغيل/إيقاف"><i class="fa-solid fa-music"></i><span class="tl-gift-bgmusic-pulse"></span></button>
-            <button type="button" class="tl-gift-bgmusic-expand" id="tlGiftBgExpand" aria-label="لوحة التحكم"><i class="fa-solid fa-sliders"></i></button>
+            <button type="button" class="tl-gift-bgmusic-btn" id="tlGiftBgToggle" aria-label="تشغيل/إيقاف الموسيقى"><i class="fa-solid fa-music"></i></button>
+            <button type="button" class="tl-gift-bgmusic-expand" id="tlGiftBgExpand" aria-label="لوحة التحكم" aria-expanded="false"><i class="fa-solid fa-sliders"></i></button>
         </div>
         <div class="tl-gift-bgmusic-panel" id="tlGiftBgPanel">
             <span class="tl-gift-bgmusic-label">موسيقى خلفية</span>
-            <input type="range" class="tl-gift-bgmusic-vol" id="tlGiftBgVolume" min="0" max="1" step="0.01" value="0.5">
+            <input type="range" class="tl-gift-bgmusic-vol" id="tlGiftBgVolume" min="0" max="1" step="0.01" value="0.5" aria-label="مستوى الصوت">
         </div>
     </div>`;
 }
 
 function buildVideoModal() {
     return `
-    <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true">
+    <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="tl-gift-video-modal-inner">
-            <button type="button" class="tl-gift-video-modal-close" id="tlGiftVideoClose"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" class="tl-gift-video-modal-close" id="tlGiftVideoClose" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
             <video id="tlGiftVideoEl" controls playsinline preload="metadata"></video>
         </div>
     </div>`;
 }
 
+function buildMiniPlayer() {
+    return `
+    <div class="tl-gift-mini-player" id="tlGiftMiniPlayer" aria-hidden="true">
+        <button type="button" class="tl-gift-mini-toggle" id="tlGiftMiniToggle" aria-label="تشغيل/إيقاف">
+            <i class="fa-solid fa-play"></i>
+        </button>
+        <div class="tl-gift-mini-info">
+            <span class="tl-gift-mini-title" id="tlGiftMiniTitle"></span>
+            <div class="tl-gift-mini-progress"><div class="tl-gift-mini-fill" id="tlGiftMiniFill"></div></div>
+        </div>
+    </div>`;
+}
+
+function buildSectionNav(items) {
+    return `
+    <nav class="tl-gift-section-nav" id="tlGiftSectionNav" aria-label="التنقل بين الأقسام">
+        <ul>
+            ${items.map((item, i) => `
+                <li><button type="button" class="tl-gift-nav-dot${i === 0 ? " is-active" : ""}" data-target="${item.id}" aria-label="${item.label}" title="${item.label}"></button></li>
+            `).join("")}
+        </ul>
+    </nav>`;
+}
+
+/* ────────────────────────────────────────────────────────────
+   Gift reveal
+   ──────────────────────────────────────────────────────────── */
 function bindOpenExperience() {
     const box = document.getElementById("tlGiftBox");
     const btn = document.getElementById("tlGiftOpenBtn");
     const cardEl = document.querySelector(".tl-gift-card");
     const content = document.getElementById("tlGiftContent");
-    const stage = document.getElementById("tlGiftBoxStage");
     if (!box || !cardEl || !content) return;
 
     const openGift = async () => {
@@ -308,7 +400,7 @@ function bindOpenExperience() {
         cardEl.dataset.giftOpened = "true";
         content.setAttribute("aria-hidden", "false");
 
-        if (!reduceMotion()) spawnHeartsBurst(stage || cardEl);
+        if (!reduceMotion()) spawnHeartsBurst();
         await tryStartBgMusic();
 
         const sections = content.querySelectorAll(".tl-gift-section");
@@ -318,30 +410,39 @@ function bindOpenExperience() {
             }
         });
 
-        setTimeout(() => { content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }); }, 500);
+        setTimeout(() => {
+            content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+        }, 500);
     };
 
     box.addEventListener("click", openGift);
     btn?.addEventListener("click", openGift);
-    cleanupFns.push(() => { box.removeEventListener("click", openGift); btn?.removeEventListener("click", openGift); });
+    cleanupFns.push(() => {
+        box.removeEventListener("click", openGift);
+        btn?.removeEventListener("click", openGift);
+    });
 }
 
-function spawnHeartsBurst(container) {
+function spawnHeartsBurst() {
     for (let i = 0; i < 14; i++) {
         setTimeout(() => {
             const h = document.createElement("span");
             h.className = "tl-gift-heart-float";
             h.textContent = "❤";
+            h.setAttribute("aria-hidden", "true");
             h.style.left = (20 + Math.random() * 60) + "%";
             h.style.setProperty("--drift", (Math.random() * 140 - 70) + "px");
             h.style.animationDuration = (2 + Math.random() * 1.4) + "s";
             h.style.fontSize = (14 + Math.random() * 14) + "px";
-            container.appendChild(h);
+            document.body.appendChild(h);
             setTimeout(() => h.remove(), 4200);
         }, i * 60);
     }
 }
 
+/* ────────────────────────────────────────────────────────────
+   Background music
+   ──────────────────────────────────────────────────────────── */
 async function tryStartBgMusic() {
     if (!bgMusicUrl) return;
     const audio = document.getElementById("tlGiftBgAudio");
@@ -362,8 +463,14 @@ function bindBgMusic() {
     if (!audio || !toggle || !wrapper) return;
 
     const onToggle = () => { audioManager.toggleBackground(); updateBgMusicUi(!audio.paused); };
-    const onExpand = () => { const isOpen = wrapper.classList.toggle("tl-gift-bgmusic--panel-open"); expand.setAttribute("aria-expanded", isOpen ? "true" : "false"); };
-    const onVolume = (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) audio.volume = v; };
+    const onExpand = () => {
+        const isOpen = wrapper.classList.toggle("tl-gift-bgmusic--panel-open");
+        expand.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    };
+    const onVolume = (e) => {
+        const v = parseFloat(e.target.value);
+        if (Number.isFinite(v)) audio.volume = v;
+    };
     const onPlay = () => updateBgMusicUi(true);
     const onPause = () => updateBgMusicUi(false);
 
@@ -374,8 +481,10 @@ function bindBgMusic() {
     audio.addEventListener("pause", onPause);
 
     cleanupFns.push(() => {
-        toggle.removeEventListener("click", onToggle); expand?.removeEventListener("click", onExpand);
-        volume?.removeEventListener("input", onVolume); audio.removeEventListener("play", onPlay);
+        toggle.removeEventListener("click", onToggle);
+        expand?.removeEventListener("click", onExpand);
+        volume?.removeEventListener("input", onVolume);
+        audio.removeEventListener("play", onPlay);
         audio.removeEventListener("pause", onPause);
         try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch {}
     });
@@ -389,50 +498,99 @@ function updateBgMusicUi(isPlaying) {
     toggle?.setAttribute("aria-pressed", isPlaying ? "true" : "false");
 }
 
-// ================== ✅ الكود الجديد: بدون حسابات ==================
+/* ────────────────────────────────────────────────────────────
+   Gallery — scroll-snap carousel + lightbox + optional flip
+   ──────────────────────────────────────────────────────────── */
 function bindGallery() {
     if (!giftImages.length) return;
-
     const cards = document.querySelectorAll(".tl-gift-flip-card");
     const viewport = document.getElementById("tlGiftCarouselViewport");
-    if (!viewport) return;
+    if (!viewport || !cards.length) return;
 
-    // 1. تفعيل النقر لقلب الصورة
+    const setFlipState = (card, flipped) => {
+        card.dataset.flipped = flipped ? "true" : "false";
+        const btn = card.querySelector(".tl-gift-caption-btn");
+        const back = card.querySelector(".tl-gift-flip-back");
+        if (btn) {
+            btn.setAttribute("aria-pressed", flipped ? "true" : "false");
+            btn.setAttribute("aria-label", flipped ? "رجوع للصورة" : "قراءة الرسالة");
+        }
+        back?.setAttribute("aria-hidden", flipped ? "false" : "true");
+    };
+
     cards.forEach((card) => {
-        const onTap = () => {
+        // Card click → open lightbox (unless drag just happened or the caption button was clicked)
+        const onCardClick = (e) => {
+            if (Date.now() < carouselSuppressClickUntil) return;
+            if (e.target.closest(".tl-gift-caption-btn")) return;
             if (!card.classList.contains("is-active")) return;
-            const willFlip = card.dataset.flipped !== "true";
-            card.dataset.flipped = willFlip ? "true" : "false";
-            card.setAttribute("aria-pressed", willFlip ? "true" : "false");
-            card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", willFlip ? "false" : "true");
+            const idx = parseInt(card.dataset.index, 10);
+            const url = giftImages[idx];
+            if (url && typeof openLightbox === "function") {
+                try { openLightbox(url); } catch { /* graceful fallback */ }
+            }
         };
-        const onKey = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } };
-        card.addEventListener("click", onTap);
+
+        // Caption button → toggle flip
+        const onCaptionClick = (e) => {
+            e.stopPropagation();
+            const willFlip = card.dataset.flipped !== "true";
+            setFlipState(card, willFlip);
+        };
+
+        const onKey = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onCardClick(e);
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                const current = parseInt(card.dataset.index, 10);
+                const delta = e.key === "ArrowLeft" ? -1 : 1;
+                const target = Math.max(0, Math.min(giftImages.length - 1, current + delta));
+                if (target === current) return;
+                const targetCard = document.querySelector(`.tl-gift-flip-card[data-index="${target}"]`);
+                if (targetCard) {
+                    targetCard.focus({ preventScroll: true });
+                    targetCard.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest", inline: "center" });
+                }
+            }
+        };
+
+        const captionBtn = card.querySelector(".tl-gift-caption-btn");
+        card.addEventListener("click", onCardClick);
         card.addEventListener("keydown", onKey);
-        cleanupFns.push(() => { card.removeEventListener("click", onTap); card.removeEventListener("keydown", onKey); });
+        captionBtn?.addEventListener("click", onCaptionClick);
+
+        cleanupFns.push(() => {
+            card.removeEventListener("click", onCardClick);
+            card.removeEventListener("keydown", onKey);
+            captionBtn?.removeEventListener("click", onCaptionClick);
+        });
     });
 
-    // 2. استخدام IntersectionObserver لمعرفة أي صورة في المنتصف (بدون حسابات رياضية)
+    // Suppress accidental card taps right after a swipe/scroll
+    const onScroll = () => { carouselSuppressClickUntil = Date.now() + 220; };
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    cleanupFns.push(() => viewport.removeEventListener("scroll", onScroll));
+
+    // Active-card detection (reset flip on the previous active card)
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                // إزالة التنشيط من الكل
-                cards.forEach(c => c.classList.remove("is-active"));
-                // تنشيط الصورة التي في المنتصف
-                entry.target.classList.add("is-active");
-            }
+            if (!entry.isIntersecting) return;
+            cards.forEach(c => {
+                c.classList.remove("is-active");
+                if (c.dataset.flipped === "true") setFlipState(c, false);
+            });
+            entry.target.classList.add("is-active");
         });
-    }, {
-        root: viewport,
-        rootMargin: "0px -40% 0px -40%", // نطاق ضيق في المنتصف
-        threshold: 0
-    });
-
+    }, { root: viewport, rootMargin: "0px -40% 0px -40%", threshold: 0 });
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
 }
-// ====================================================================
 
+/* ────────────────────────────────────────────────────────────
+   Videos — modal player
+   ──────────────────────────────────────────────────────────── */
 function bindVideos() {
     if (!giftVideos.length) return;
     const modal = document.getElementById("tlGiftVideoModal");
@@ -442,14 +600,18 @@ function bindVideos() {
 
     audioManager.registerForeground(video);
 
+    let lastFocused = null;
+
     const openVideo = (idx) => {
         const data = giftVideos[idx];
         if (!data) return;
+        lastFocused = document.activeElement;
         video.src = data.url;
         modal.classList.add("tl-gift-active");
         modal.setAttribute("aria-hidden", "false");
         document.body.style.overflow = "hidden";
         video.play().catch(() => {});
+        closeBtn?.focus({ preventScroll: true });
     };
 
     const closeVideo = () => {
@@ -457,6 +619,10 @@ function bindVideos() {
         modal.classList.remove("tl-gift-active");
         modal.setAttribute("aria-hidden", "true");
         document.body.style.overflow = "";
+        if (lastFocused && typeof lastFocused.focus === "function") {
+            try { lastFocused.focus({ preventScroll: true }); } catch {}
+        }
+        lastFocused = null;
     };
 
     const tiles = document.querySelectorAll(".tl-gift-video-tile");
@@ -467,7 +633,9 @@ function bindVideos() {
     });
 
     const onBackdrop = (e) => { if (e.target === modal) closeVideo(); };
-    const onKey = (e) => { if (e.key === "Escape" && modal.classList.contains("tl-gift-active")) closeVideo(); };
+    const onKey = (e) => {
+        if (e.key === "Escape" && modal.classList.contains("tl-gift-active")) closeVideo();
+    };
 
     closeBtn?.addEventListener("click", closeVideo);
     modal.addEventListener("click", onBackdrop);
@@ -482,6 +650,9 @@ function bindVideos() {
     });
 }
 
+/* ────────────────────────────────────────────────────────────
+   Audio playlist + mini player
+   ──────────────────────────────────────────────────────────── */
 function bindAudioList() {
     if (!audioTracks.length) return;
     const audio = document.getElementById("tlGiftAudioEl");
@@ -493,23 +664,54 @@ function bindAudioList() {
     const fill = document.getElementById("tlGiftAudioFill");
     const curEl = document.getElementById("tlGiftAudioCurrent");
     const durEl = document.getElementById("tlGiftAudioDuration");
+    const miniPlayer = document.getElementById("tlGiftMiniPlayer");
+    const miniToggle = document.getElementById("tlGiftMiniToggle");
+    const miniTitle = document.getElementById("tlGiftMiniTitle");
+    const miniFill = document.getElementById("tlGiftMiniFill");
     if (!audio) return;
 
     let currentIndex = -1;
+
     const fmt = (s) => {
         if (!Number.isFinite(s) || s < 0) return "0:00";
-        const m = Math.floor(s / 60); const sec = Math.floor(s % 60);
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
         return `${m}:${sec.toString().padStart(2, "0")}`;
     };
 
     const setActive = (idx) => {
         currentIndex = idx;
         items.forEach((el, i) => el.classList.toggle("tl-gift-track-active", i === idx));
+        updateMini();
     };
 
     const updatePlayIcon = () => {
         if (!playBtn) return;
-        playBtn.innerHTML = audio.paused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+        playBtn.innerHTML = audio.paused
+            ? '<i class="fa-solid fa-play"></i>'
+            : '<i class="fa-solid fa-pause"></i>';
+        playBtn.setAttribute("aria-label", audio.paused ? "تشغيل" : "إيقاف مؤقت");
+    };
+
+    const updateMini = () => {
+        if (!miniPlayer) return;
+        if (currentIndex >= 0) {
+            miniPlayer.classList.add("is-visible");
+            miniPlayer.setAttribute("aria-hidden", "false");
+        } else {
+            miniPlayer.classList.remove("is-visible");
+            miniPlayer.setAttribute("aria-hidden", "true");
+        }
+        if (miniTitle) {
+            const t = audioTracks[currentIndex];
+            miniTitle.textContent = t ? t.title : "";
+        }
+        if (miniToggle) {
+            miniToggle.innerHTML = audio.paused
+                ? '<i class="fa-solid fa-play"></i>'
+                : '<i class="fa-solid fa-pause"></i>';
+            miniToggle.setAttribute("aria-label", audio.paused ? "تشغيل" : "إيقاف مؤقت");
+        }
     };
 
     const loadTrack = async (idx, autoplay = true) => {
@@ -527,13 +729,22 @@ function bindAudioList() {
     audioManager.registerForeground(audio);
 
     const onTimeUpdate = () => {
-        if (fill && Number.isFinite(audio.duration) && audio.duration > 0) fill.style.width = ((audio.currentTime / audio.duration) * 100) + "%";
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            const pct = (audio.currentTime / audio.duration) * 100;
+            if (fill) fill.style.width = pct + "%";
+            if (miniFill) miniFill.style.width = pct + "%";
+        }
         if (curEl) curEl.textContent = fmt(audio.currentTime);
     };
     const onLoadedMeta = () => { if (durEl) durEl.textContent = fmt(audio.duration); };
-    const onPlay = updatePlayIcon;
-    const onPause = updatePlayIcon;
-    const onEnded = () => { if (currentIndex < audioTracks.length - 1) { audio._tlSwitching = true; loadTrack(currentIndex + 1, true); } };
+    const onPlay = () => { updatePlayIcon(); updateMini(); };
+    const onPause = () => { updatePlayIcon(); updateMini(); };
+    const onEnded = () => {
+        if (currentIndex < audioTracks.length - 1) {
+            audio._tlSwitching = true;
+            loadTrack(currentIndex + 1, true);
+        }
+    };
 
     audio.addEventListener("timeupdate", onTimeUpdate);
     audio.addEventListener("loadedmetadata", onLoadedMeta);
@@ -543,14 +754,21 @@ function bindAudioList() {
 
     const onPlayClick = () => {
         if (currentIndex === -1 && audioTracks.length) { loadTrack(0, true); return; }
-        if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
     };
     const onPrevClick = () => loadTrack(currentIndex <= 0 ? audioTracks.length - 1 : currentIndex - 1, true);
     const onNextClick = () => loadTrack(currentIndex >= audioTracks.length - 1 ? 0 : currentIndex + 1, true);
+    const onMiniToggle = () => {
+        if (currentIndex === -1 && audioTracks.length) { loadTrack(0, true); return; }
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
+    };
 
     playBtn?.addEventListener("click", onPlayClick);
     prevBtn?.addEventListener("click", onPrevClick);
     nextBtn?.addEventListener("click", onNextClick);
+    miniToggle?.addEventListener("click", onMiniToggle);
 
     const onSeek = (e) => {
         if (!bar || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
@@ -561,31 +779,83 @@ function bindAudioList() {
     bar?.addEventListener("click", onSeek);
 
     items.forEach((item, idx) => {
-        const onItemSelect = () => { if (currentIndex === idx && !audio.paused) { audio.pause(); } else { loadTrack(idx, true); } };
-        const onItemKey = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onItemSelect(); } };
+        const onItemSelect = () => {
+            if (currentIndex === idx && !audio.paused) audio.pause();
+            else loadTrack(idx, true);
+        };
+        const onItemKey = (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onItemSelect(); }
+        };
         item.addEventListener("click", onItemSelect);
         item.addEventListener("keydown", onItemKey);
-        cleanupFns.push(() => { item.removeEventListener("click", onItemSelect); item.removeEventListener("keydown", onItemKey); });
+        cleanupFns.push(() => {
+            item.removeEventListener("click", onItemSelect);
+            item.removeEventListener("keydown", onItemKey);
+        });
     });
 
     cleanupFns.push(() => {
-        audio.removeEventListener("timeupdate", onTimeUpdate); audio.removeEventListener("loadedmetadata", onLoadedMeta);
-        audio.removeEventListener("play", onPlay); audio.removeEventListener("pause", onPause);
+        audio.removeEventListener("timeupdate", onTimeUpdate);
+        audio.removeEventListener("loadedmetadata", onLoadedMeta);
+        audio.removeEventListener("play", onPlay);
+        audio.removeEventListener("pause", onPause);
         audio.removeEventListener("ended", onEnded);
-        playBtn?.removeEventListener("click", onPlayClick); prevBtn?.removeEventListener("click", onPrevClick); nextBtn?.removeEventListener("click", onNextClick);
+        playBtn?.removeEventListener("click", onPlayClick);
+        prevBtn?.removeEventListener("click", onPrevClick);
+        nextBtn?.removeEventListener("click", onNextClick);
+        miniToggle?.removeEventListener("click", onMiniToggle);
         bar?.removeEventListener("click", onSeek);
         audioManager.unregisterForeground(audio);
         try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch {}
     });
 }
 
+/* ────────────────────────────────────────────────────────────
+   Section navigation
+   ──────────────────────────────────────────────────────────── */
+function bindSectionNav() {
+    const nav = document.getElementById("tlGiftSectionNav");
+    if (!nav) return;
+    const dots = nav.querySelectorAll(".tl-gift-nav-dot");
+    if (!dots.length) return;
+    const sections = Array.from(dots).map(d => document.getElementById(d.dataset.target)).filter(Boolean);
+    if (!sections.length) return;
+
+    const onClick = (e) => {
+        const btn = e.target.closest(".tl-gift-nav-dot");
+        if (!btn) return;
+        const target = document.getElementById(btn.dataset.target);
+        if (target) target.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+    };
+    nav.addEventListener("click", onClick);
+    cleanupFns.push(() => nav.removeEventListener("click", onClick));
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const id = entry.target.id;
+            dots.forEach(d => d.classList.toggle("is-active", d.dataset.target === id));
+        });
+    }, { rootMargin: "-45% 0px -45% 0px", threshold: 0 });
+    sections.forEach(s => observer.observe(s));
+    cleanupFns.push(() => observer.disconnect());
+}
+
+/* ────────────────────────────────────────────────────────────
+   Scroll reveals
+   ──────────────────────────────────────────────────────────── */
 function setupScrollReveal() {
     if (reduceMotion() || typeof IntersectionObserver === "undefined") {
         document.querySelectorAll(".tl-gift-section").forEach(s => s.classList.add("tl-gift-revealed"));
         return;
     }
     const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add("tl-gift-revealed"); observer.unobserve(entry.target); } });
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add("tl-gift-revealed");
+                observer.unobserve(entry.target);
+            }
+        });
     }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
     document.querySelectorAll(".tl-gift-section").forEach(s => observer.observe(s));
     cleanupFns.push(() => observer.disconnect());
