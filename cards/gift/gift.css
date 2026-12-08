@@ -332,6 +332,8 @@ body:has(.tl-gift-card) #lightbox img {
     to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
+/* ... (باقي ملف CSS كما هو) ... */
+
 /* ────────────────────────────────────────────────────────────
    GALLERY — Layered 3D Deck (Minimalist, No Frames)
    ──────────────────────────────────────────────────────────── */
@@ -342,10 +344,17 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-carousel {
     position: relative; width: 100vw; overflow: hidden; padding: 1rem 0;
 }
+
+/* تم إصلاح التمرير في الهواتف هنا */
 .tl-gift-carousel-viewport {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
     scrollbar-width: none; -ms-overflow-style: none;
-    padding: 24px 0; cursor: grab; touch-action: pan-y;
+    padding: 24px 0; cursor: grab; 
+    
+    /* إصلاح السحب في iOS */
+    touch-action: pan-x pan-y; 
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
 }
 .tl-gift-carousel-viewport::-webkit-scrollbar { display: none; }
 .tl-gift-carousel-viewport:active { cursor: grabbing; }
@@ -356,7 +365,7 @@ body:has(.tl-gift-card) #lightbox img {
     gap: 0; /* No gap, they tuck under each other */
     padding: 0 calc(50vw - 38vw); /* Center the first/last based on card width */
     direction: ltr;
-    perspective: 1200px;
+    /* تمت إزالة perspective: 1200px; من هنا لأنها كانت تسبب تعليق السحب في iOS */
 }
 
 /* ── The Cards ── */
@@ -370,12 +379,12 @@ body:has(.tl-gift-card) #lightbox img {
     direction: rtl;
     cursor: pointer;
     outline: none;
-    /* Smooth transitions for the layer swapping */
+    perspective: 1600px; /* نُقلت هنا لتكون على البطاقة نفسها */
     transition:
         transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
         opacity 0.65s ease,
         filter 0.65s ease,
-        z-index 0s linear 0.3s; /* Delay z-index until halfway through transform */
+        z-index 0s linear 0.3s;
 }
 
 /* Inactive Neighbors */
@@ -429,9 +438,8 @@ body:has(.tl-gift-card) #lightbox img {
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
 
-/* Front Face — Pure image, no frames */
+/* Front Face */
 .tl-gift-flip-front {
-    /* No padding, no borders, no background */
     background: transparent;
 }
 .tl-gift-flip-front img {
@@ -439,7 +447,6 @@ body:has(.tl-gift-card) #lightbox img {
     object-fit: cover; object-position: center;
     border-radius: 20px;
     pointer-events: none; user-select: none; -webkit-user-drag: none;
-    /* Soft, natural shadow to separate from dark background */
     box-shadow: 0 16px 40px rgba(0,0,0,0.6);
     transition: box-shadow 0.6s ease;
 }
@@ -447,30 +454,28 @@ body:has(.tl-gift-card) #lightbox img {
     box-shadow: 0 24px 60px rgba(0,0,0,0.8), 0 0 40px rgba(212,163,116,0.1);
 }
 
-/* Subtle visual cue on the active card */
+/* النص الإرشادي الجديد (يظهر فقط إذا كانت هناك رسالة) */
 .tl-gift-flip-hint {
     position: absolute;
-    bottom: 16px; left: 50%; transform: translateX(-50%);
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    background: rgba(10,8,12,0.6); backdrop-filter: blur(4px);
+    bottom: 20px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    background: rgba(10,8,12,0.8); 
+    backdrop-filter: blur(8px);
     color: var(--tl-champagne);
-    display: flex; align-items: center; justify-content: center;
+    font-family: "Tajawal", sans-serif;
     font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
     opacity: 0; pointer-events: none; z-index: 2;
     transition: opacity 0.4s ease;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
 }
 .tl-gift-flip-card.is-active .tl-gift-flip-hint {
-    opacity: 0.8;
-    animation: tlHintPulse 2s infinite;
+    opacity: 0.9;
 }
 .tl-gift-flip-card[data-flipped="true"] .tl-gift-flip-hint {
     opacity: 0;
-    animation: none;
-}
-@keyframes tlHintPulse {
-    0%, 100% { transform: translateX(-50%) scale(1); }
-    50%      { transform: translateX(-50%) scale(1.1); }
 }
 
 /* Back Face — Beautiful dark surface */
@@ -514,6 +519,7 @@ body:has(.tl-gift-card) #lightbox img {
     color: var(--tl-champagne); text-shadow: 0 2px 12px rgba(0,0,0,.5);
     word-break: break-word;
 }
+
 
 /* ────────────────────────────────────────────────────────────
    VIDEOS
