@@ -238,11 +238,11 @@ function buildGallery() {
                  data-index="${i}" data-flipped="false"
                  tabindex="${i === 0 ? "0" : "-1"}"
                  role="button"
-                 aria-label="صورة ${i + 1} — انقر للعرض الكامل">
+                 aria-label="صورة ${i + 1} — انقر لقراءة الرسالة">
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
                     <img src="${url}" alt="صورة ${i + 1}" loading="${i < 3 ? "eager" : "lazy"}" draggable="false">
-                    <span class="tl-gift-expand-hint" aria-hidden="true"><i class="fa-solid fa-expand"></i></span>
+                    <span class="tl-gift-flip-hint" aria-hidden="true"><i class="fa-solid fa-rotate"></i></span>
                 </div>
                 <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
                     <div class="tl-gift-flip-back-inner">
@@ -252,12 +252,6 @@ function buildGallery() {
                     </div>
                 </div>
             </div>
-            <button type="button" class="tl-gift-caption-btn" aria-label="قراءة الرسالة" aria-pressed="false">
-                <i class="fa-solid fa-quote-right"></i>
-                <span class="tl-gift-caption-btn-label">الرسالة</span>
-                <i class="fa-solid fa-arrow-rotate-left"></i>
-                <span class="tl-gift-caption-btn-back-label">رجوع</span>
-            </button>
         </article>
     `).join("");
 
@@ -499,7 +493,7 @@ function updateBgMusicUi(isPlaying) {
 }
 
 /* ────────────────────────────────────────────────────────────
-   Gallery — scroll-snap carousel + lightbox + optional flip
+   Gallery — Layered Deck + Tap to Flip + Auto-Reset
    ──────────────────────────────────────────────────────────── */
 function bindGallery() {
     if (!giftImages.length) return;
@@ -507,47 +501,53 @@ function bindGallery() {
     const viewport = document.getElementById("tlGiftCarouselViewport");
     if (!viewport || !cards.length) return;
 
-    const setFlipState = (card, flipped) => {
-        card.dataset.flipped = flipped ? "true" : "false";
-        const btn = card.querySelector(".tl-gift-caption-btn");
-        const back = card.querySelector(".tl-gift-flip-back");
-        if (btn) {
-            btn.setAttribute("aria-pressed", flipped ? "true" : "false");
-            btn.setAttribute("aria-label", flipped ? "رجوع للصورة" : "قراءة الرسالة");
-        }
-        back?.setAttribute("aria-hidden", flipped ? "false" : "true");
+    let activeIndex = 0;
+
+    const updateActiveState = (newIndex) => {
+        activeIndex = newIndex;
+        cards.forEach((card, i) => {
+            // Reset classes
+            card.classList.remove("is-active", "is-prev", "is-next");
+            
+            // Apply layout classes
+            if (i === newIndex) {
+                card.classList.add("is-active");
+                card.setAttribute("tabindex", "0");
+            } else {
+                card.setAttribute("tabindex", "-1");
+                if (i === newIndex - 1) card.classList.add("is-prev");
+                else if (i === newIndex + 1) card.classList.add("is-next");
+            }
+
+            // Auto-flip back to front if not the active card
+            if (i !== newIndex && card.dataset.flipped === "true") {
+                card.dataset.flipped = "false";
+                card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
+            }
+        });
     };
 
-    cards.forEach((card) => {
-        // Card click → open lightbox (unless drag just happened or the caption button was clicked)
-        const onCardClick = (e) => {
+    cards.forEach((card, i) => {
+        const onTap = (e) => {
             if (Date.now() < carouselSuppressClickUntil) return;
-            if (e.target.closest(".tl-gift-caption-btn")) return;
-            if (!card.classList.contains("is-active")) return;
-            const idx = parseInt(card.dataset.index, 10);
-            const url = giftImages[idx];
-            if (url && typeof openLightbox === "function") {
-                try { openLightbox(url); } catch { /* graceful fallback */ }
-            }
-        };
+            
+            // Only allow flipping if it's the active center card
+            if (i !== activeIndex) return;
 
-        // Caption button → toggle flip
-        const onCaptionClick = (e) => {
-            e.stopPropagation();
             const willFlip = card.dataset.flipped !== "true";
-            setFlipState(card, willFlip);
+            card.dataset.flipped = willFlip ? "true" : "false";
+            card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", willFlip ? "false" : "true");
         };
 
         const onKey = (e) => {
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                onCardClick(e);
+                onTap(e);
             } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 e.preventDefault();
-                const current = parseInt(card.dataset.index, 10);
                 const delta = e.key === "ArrowLeft" ? -1 : 1;
-                const target = Math.max(0, Math.min(giftImages.length - 1, current + delta));
-                if (target === current) return;
+                const target = Math.max(0, Math.min(giftImages.length - 1, activeIndex + delta));
+                if (target === activeIndex) return;
                 const targetCard = document.querySelector(`.tl-gift-flip-card[data-index="${target}"]`);
                 if (targetCard) {
                     targetCard.focus({ preventScroll: true });
@@ -556,40 +556,40 @@ function bindGallery() {
             }
         };
 
-        const captionBtn = card.querySelector(".tl-gift-caption-btn");
-        card.addEventListener("click", onCardClick);
+        card.addEventListener("click", onTap);
         card.addEventListener("keydown", onKey);
-        captionBtn?.addEventListener("click", onCaptionClick);
-
         cleanupFns.push(() => {
-            card.removeEventListener("click", onCardClick);
+            card.removeEventListener("click", onTap);
             card.removeEventListener("keydown", onKey);
-            captionBtn?.removeEventListener("click", onCaptionClick);
         });
     });
 
-    // Suppress accidental card taps right after a swipe/scroll
+    // Suppress accidental taps right after a swipe/scroll
     const onScroll = () => { carouselSuppressClickUntil = Date.now() + 220; };
     viewport.addEventListener("scroll", onScroll, { passive: true });
     cleanupFns.push(() => viewport.removeEventListener("scroll", onScroll));
 
-    // Active-card detection (reset flip on the previous active card)
+    // IntersectionObserver to track the center card
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            cards.forEach(c => {
-                c.classList.remove("is-active");
-                if (c.dataset.flipped === "true") setFlipState(c, false);
-            });
-            entry.target.classList.add("is-active");
+            if (entry.isIntersecting) {
+                const idx = parseInt(entry.target.dataset.index, 10);
+                if (idx !== activeIndex) {
+                    updateActiveState(idx);
+                }
+            }
         });
     }, { root: viewport, rootMargin: "0px -40% 0px -40%", threshold: 0 });
+    
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
+    
+    // Initialize first state
+    updateActiveState(0);
 }
 
 /* ────────────────────────────────────────────────────────────
-   Videos — modal player
+   Videos
    ──────────────────────────────────────────────────────────── */
 function bindVideos() {
     if (!giftVideos.length) return;
