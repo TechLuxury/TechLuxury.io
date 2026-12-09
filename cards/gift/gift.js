@@ -342,11 +342,14 @@ function buildBgMusicUi() {
     </div>`;
 }
 
+// ... (باقي الكود كما هو تماماً حتى تصل إلى دالة buildVideoModal) ...
+
 function buildVideoModal() {
     return `
     <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="tl-gift-cinematic-frame" id="tlGiftCinematicFrame">
-            <video id="tlGiftVideoEl" playsinline preload="metadata"></video>
+            <!-- إضافة playsinline و webkit-playsinline يمنع الهواتف من تكبير الفيديو تلقائياً -->
+            <video id="tlGiftVideoEl" playsinline webkit-playsinline preload="metadata"></video>
             
             <div class="tl-gift-video-ui">
                 <div class="tl-gift-video-top-bar">
@@ -376,6 +379,8 @@ function buildVideoModal() {
         </div>
     </div>`;
 }
+
+// ... (باقي الكود كما هو تماماً) ...
 
 function buildMiniPlayer() {
     return `
