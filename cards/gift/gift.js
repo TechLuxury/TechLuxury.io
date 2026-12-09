@@ -253,40 +253,29 @@ function buildMessage(message) {
         </div>
     </section>`;
 }
-
 function bindEnvelope() {
     const section = document.getElementById('tl-gift-section-letter');
     const envelope = document.getElementById('tlGiftEnvelope');
     if (!envelope || !section) return;
 
-    // 1. فتح المظروف عند النقر
+    // 1. فتح المظروف
     const openEnvelope = () => {
         if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
         envelope.classList.add('is-open');
-
-        // إضافة مساحة ديناميكية للمظروف ليتسع للرسالة ويدفع الصور للأسفل
-        const letter = envelope.querySelector('.tl-gift-letter');
-        if (letter) {
-            setTimeout(() => {
-                const letterHeight = letter.offsetHeight;
-                envelope.style.minHeight = (letterHeight + 80) + 'px';
-            }, 50);
-        }
     };
     envelope.addEventListener('click', openEnvelope);
 
-    // 2. إعادة الضبط بعد انتهاء حركة الاختفاء عند التمرير
+    // 2. إعادة الضبط عند التمرير
     const onTransitionEnd = (e) => {
         if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
             envelope.classList.remove('is-open');
             envelope.dataset.envelopeOpened = 'false';
-            envelope.style.minHeight = ''; // إزالة المساحة الإضافية
         }
     };
     envelope.addEventListener('transitionend', onTransitionEnd);
 
-    // 3. مراقبة التمرير (IntersectionObserver)
+    // 3. مراقبة التمرير
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
@@ -306,6 +295,7 @@ function bindEnvelope() {
         observer.disconnect();
     });
 }
+
 
 function buildGallery() {
     const n = giftImages.length;
