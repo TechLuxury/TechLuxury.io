@@ -1219,7 +1219,8 @@ body:has(.tl-gift-card) #lightbox img {
    ROMANTIC ENVELOPE & LETTER
    ──────────────────────────────────────────────────────────── */
 .tl-gift-letter-section {
-    margin: 4rem 0;
+    /* إضافة مساحة 6rem في الأسفل لمنع التداخل مع قسم الصور */
+    margin: 4rem 0 6rem 0; 
     display: flex;
     justify-content: center;
     perspective: 1200px;
@@ -1229,10 +1230,11 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-envelope {
     position: relative;
     width: 100%;
-    max-width: 800px; /* أعرض ما يمكن على الشاشات الكبيرة */
+    max-width: 800px;
     cursor: pointer;
     transform-style: preserve-3d;
-    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    /* إضافة transition للـ min-height ليعمل بسلاسة عند التمدد */
+    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), min-height 0.4s ease;
 }
 
 /* حركة الاختفاء عند التمرير */
