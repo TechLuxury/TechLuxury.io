@@ -264,15 +264,35 @@ function bindEnvelope() {
         if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
         envelope.classList.add('is-open');
+        
+        // إضافة كلاس للقسم للسماح بضبط الارتفاع
+        section.classList.add('is-letter-open');
+
+        // انتظار بسيط حتى يتم رسم الرسالة، ثم قياس ارتفاعها وتوسيطها
+        setTimeout(() => {
+            const letter = envelope.querySelector('.tl-gift-letter');
+            if (letter) {
+                // ضبط ارتفاع القسم ليتسع للرسالة ومنع تداخلها مع القسم التالي
+                const letterHeight = letter.offsetHeight;
+                const envelopeHeight = envelope.offsetHeight;
+                if (letterHeight > envelopeHeight) {
+                    section.style.minHeight = `${letterHeight + 60}px`;
+                }
+                
+                // التمرير التلقائي لتوسيط الرسالة في الشاشة
+                letter.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 100);
     };
     envelope.addEventListener('click', openEnvelope);
 
     // 2. إعادة الضبط بعد انتهاء حركة الاختفاء عند التمرير
     const onTransitionEnd = (e) => {
-        // نتحقق من أن الحركة انتهت وأن العنصر خارج الشاشة
         if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
             envelope.classList.remove('is-open');
             envelope.dataset.envelopeOpened = 'false';
+            section.classList.remove('is-letter-open');
+            section.style.minHeight = ''; // إزالة الارتفاع الديناميكي
         }
     };
     envelope.addEventListener('transitionend', onTransitionEnd);
@@ -281,14 +301,12 @@ function bindEnvelope() {
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
-                // عند الدخول للشاشة: إزالة حركة الاختفاء
                 envelope.classList.remove('tl-gift-letter-out');
             } else {
-                // عند الخروج من الشاشة: إضافة حركة الاختفاء
                 envelope.classList.add('tl-gift-letter-out');
             }
         });
-    }, { threshold: 0.15 }); // يبدأ التأثير عندما يختفي 15% من القسم
+    }, { threshold: 0.15 });
 
     observer.observe(section);
 
