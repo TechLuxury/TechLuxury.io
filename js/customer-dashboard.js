@@ -171,6 +171,35 @@ let petCurrentPhoto = "";
 // 🔐 المفتاح الحالي
 let currentEncryptionKey = null;
 
+// ===== كرت الهدية (الحالة الجديدة) =====
+const DEFAULT_MESSAGES = [
+    "كل لحظة معك تصبح ذكرى جميلة.",
+    "أنت تجعل الأيام العادية تبدو مميزة.",
+    "بعض الذكريات تستحق أن تدوم للأبد.",
+    "جزء صغير من قلبي يبقى معك دائماً.",
+    "كل صورة تحكي قصة، وهذه الصورة تذكرني بك.",
+    "أجمل اللحظات هي تلك التي نشاركها.",
+    "مهما أخذتنا الحياة، تبقى هذه الذكريات معي."
+];
+
+let giftImagesState = []; // { file, previewUrl, caption, existing }
+let giftVideosState = []; // { file, title, duration, existing, previewUrl }
+let giftSongState = null; // { file, title, existing, previewUrl }
+let giftBgMusicState = null; // { file, existing, previewUrl }
+
+// مدير صوتي لمحرر اللوحة
+const dashboardAudioManager = (() => {
+    let currentAudio = null;
+    return {
+        play(audioEl) {
+            if (currentAudio && currentAudio !== audioEl) {
+                currentAudio.pause();
+            }
+            currentAudio = audioEl;
+        }
+    };
+})();
+
 // ===== دوال مساعدة =====
 function show(el) {
     if (!el) return;
@@ -221,7 +250,7 @@ function validateFile(file, type) {
     }
 
     if (file.size > config.maxSize) {
-        const maxMB = (file.size / 1024 / 1024).toFixed(0);
+        const maxMB = (config.maxSize / 1024 / 1024).toFixed(0);
         const curMB = (file.size / 1024 / 1024).toFixed(2);
         throw new Error(`الملف كبير جداً (${curMB} MB) — الحد ${maxMB} MB`);
     }
@@ -245,36 +274,9 @@ function validateFile(file, type) {
     return true;
 }
 
-// --- المتغيرات الجديدة لقسم الهدية ---
-const DEFAULT_MESSAGES = [
-    "كل لحظة معك تصبح ذكرى جميلة.",
-    "أنت تجعل الأيام العادية تبدو مميزة.",
-    "بعض الذكريات تستحق أن تدوم للأبد.",
-    "جزء صغير من قلبي يبقى معك دائماً.",
-    "كل صورة تحكي قصة، وهذه الصورة تذكرني بك.",
-    "أجمل اللحظات هي تلك التي نشاركها.",
-    "مهما أخذتنا الحياة، تبقى هذه الذكريات معي."
-];
-
-let giftImagesState = []; // { file, previewUrl, caption, existing }
-let giftVideosState = []; // { file, title, duration, existing, previewUrl }
-let giftSongState = null; // { file, title, existing, previewUrl }
-let giftBgMusicState = null; // { file, existing, previewUrl }
-
-// مدير صوتي لمحرر اللوحة لمنع تداخل الأصوات
-const dashboardAudioManager = (() => {
-    let currentAudio = null;
-    return {
-        play(audioEl) {
-            if (currentAudio && currentAudio !== audioEl) {
-                currentAudio.pause();
-            }
-            currentAudio = audioEl;
-        }
-    };
-})();
-
-// دالة استخراج مدة الفيديو
+// ============================================================
+// 🎬 دوال كرت الهدية الجديدة
+// ============================================================
 function getVideoDuration(file) {
     return new Promise((resolve) => {
         const video = document.createElement('video');
@@ -291,7 +293,6 @@ function getVideoDuration(file) {
     });
 }
 
-// دالة تحديث عداد الفيديو
 function updateVideoDuration() {
     let total = 0;
     giftVideosState.forEach(v => total += (v.duration || 0));
@@ -312,7 +313,6 @@ function updateVideoDuration() {
     return total;
 }
 
-// رندر الصور
 function renderGiftPhotos() {
     const container = document.getElementById("giftPhotosContainer");
     if (!container) return;
@@ -342,7 +342,6 @@ function renderGiftPhotos() {
     });
 }
 
-// رندر الفيديوهات
 function renderGiftVideos() {
     const container = document.getElementById("giftVideosContainer");
     if (!container) return;
@@ -366,7 +365,6 @@ function renderGiftVideos() {
     });
 }
 
-// رندر الأغنية
 function renderGiftSong() {
     const container = document.getElementById("giftSongContainer");
     if (!container) return;
@@ -392,7 +390,6 @@ function renderGiftSong() {
     container.appendChild(row);
 }
 
-// رندر موسيقى الخلفية
 function renderGiftBgMusic() {
     const container = document.getElementById("giftBgMusicContainer");
     if (!container) return;
@@ -418,50 +415,47 @@ function renderGiftBgMusic() {
     container.appendChild(row);
 }
 
-// --- ربط الأحداث (Event Listeners) ---
-
-// رفع الصور
+// ربط أحداث رفع الملفات
 document.getElementById("giftImages")?.addEventListener("change", (e) => {
     const files = Array.from(e.target.files);
     files.forEach(file => {
-        if (!file.type.startsWith("image/")) return;
-        const previewUrl = URL.createObjectURL(file);
-        // إسناد رسالة عشوائية من القائمة
-        const randomMsg = DEFAULT_MESSAGES[Math.floor(Math.random() * DEFAULT_MESSAGES.length)];
-        
-        giftImagesState.push({
-            file,
-            previewUrl,
-            caption: randomMsg,
-            existing: null
-        });
+        try {
+            validateFile(file, "image");
+            const previewUrl = URL.createObjectURL(file);
+            const randomMsg = DEFAULT_MESSAGES[Math.floor(Math.random() * DEFAULT_MESSAGES.length)];
+            giftImagesState.push({ file, previewUrl, caption: randomMsg, existing: null });
+        } catch (err) {
+            alert(err.message);
+        }
     });
     renderGiftPhotos();
-    e.target.value = ""; // تصفير
+    e.target.value = ""; 
 });
 
-// رفع الفيديوهات
 document.getElementById("giftVideoInput")?.addEventListener("change", async (e) => {
     const files = Array.from(e.target.files);
     
     for (const file of files) {
-        if (!file.type.startsWith("video/")) continue;
-        
-        const duration = await getVideoDuration(file);
-        const currentTotal = giftVideosState.reduce((acc, v) => acc + (v.duration || 0), 0);
-        
-        if (currentTotal + duration > 20.05) { // 20.05 لتجنب مشاكل الكسور العشرية
-            alert(`عذراً، مدة الفيديو (${duration.toFixed(1)} ث) تتجاوز الحد المتبقي (${Math.max(0, 20 - currentTotal).toFixed(1)} ث).`);
-            continue;
+        try {
+            validateFile(file, "video");
+            const duration = await getVideoDuration(file);
+            const currentTotal = giftVideosState.reduce((acc, v) => acc + (v.duration || 0), 0);
+            
+            if (currentTotal + duration > 20.05) {
+                alert(`عذراً، مدة الفيديو (${duration.toFixed(1)} ث) تتجاوز الحد المتبقي (${Math.max(0, 20 - currentTotal).toFixed(1)} ث).`);
+                continue;
+            }
+            
+            giftVideosState.push({
+                file,
+                title: file.name,
+                duration: duration,
+                existing: null,
+                previewUrl: URL.createObjectURL(file)
+            });
+        } catch (err) {
+            alert(err.message);
         }
-        
-        giftVideosState.push({
-            file,
-            title: file.name,
-            duration: duration,
-            existing: null,
-            previewUrl: URL.createObjectURL(file)
-        });
     }
     
     renderGiftVideos();
@@ -469,41 +463,34 @@ document.getElementById("giftVideoInput")?.addEventListener("change", async (e) 
     e.target.value = "";
 });
 
-// رفع الأغنية
 document.getElementById("giftSongInput")?.addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (!file || !file.type.startsWith("audio/")) return;
-    giftSongState = {
-        file,
-        title: file.name,
-        existing: null,
-        previewUrl: URL.createObjectURL(file)
-    };
-    renderGiftSong();
+    if (!file) return;
+    try {
+        validateFile(file, "audio");
+        giftSongState = { file, title: file.name, existing: null, previewUrl: URL.createObjectURL(file) };
+        renderGiftSong();
+    } catch (err) { alert(err.message); }
     e.target.value = "";
 });
 
-// رفع موسيقى الخلفية
 document.getElementById("editBgMusic")?.addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (!file || !file.type.startsWith("audio/")) return;
-    giftBgMusicState = {
-        file,
-        existing: null,
-        previewUrl: URL.createObjectURL(file)
-    };
-    renderGiftBgMusic();
+    if (!file) return;
+    try {
+        validateFile(file, "audio");
+        giftBgMusicState = { file, existing: null, previewUrl: URL.createObjectURL(file) };
+        renderGiftBgMusic();
+    } catch (err) { alert(err.message); }
     e.target.value = "";
 });
 
-// دالة تحميل البيانات عند فتح الكرت للتعديل
 function hydrateGiftMediaFromCard(card) {
     giftImagesState = [];
     giftVideosState = [];
     giftSongState = null;
     giftBgMusicState = null;
 
-    // استرجاع الصور
     if (Array.isArray(card.images)) {
         card.images.forEach(img => {
             if (typeof img === 'string') {
@@ -514,21 +501,13 @@ function hydrateGiftMediaFromCard(card) {
         });
     }
 
-    // استرجاع الفيديوهات
     const vids = card.videos || (card.video ? [card.video] : []);
     vids.forEach(v => {
         if (v && v.url) {
-            // فيديوهات قديمة قد لا تحتوي على مدة محفوظة، نضع 0 مؤقتاً حتى لا نعطل الواجهة
-            giftVideosState.push({ 
-                existing: v, 
-                title: v.title || "فيديو", 
-                duration: v.duration || 0, 
-                previewUrl: v.url 
-            });
+            giftVideosState.push({ existing: v, title: v.title || "فيديو", duration: v.duration || 0, previewUrl: v.url });
         }
     });
 
-    // استرجاع الأغنية (نأخذ أول عنصر من audioTracks إن وجد)
     if (Array.isArray(card.audioTracks) && card.audioTracks.length > 0) {
         const t = card.audioTracks[0];
         if (typeof t === 'string') {
@@ -538,7 +517,6 @@ function hydrateGiftMediaFromCard(card) {
         }
     }
 
-    // استرجاع موسيقى الخلفية
     if (card.bgMusicUrl) {
         giftBgMusicState = { existing: { url: card.bgMusicUrl }, previewUrl: card.bgMusicUrl };
     }
@@ -550,7 +528,6 @@ function hydrateGiftMediaFromCard(card) {
     renderGiftBgMusic();
 }
 
-// دالة بناء البيانات للحفظ
 async function buildGiftMediaPayloads(key) {
     const finalImages = [];
     for (const img of giftImagesState) {
@@ -585,7 +562,7 @@ async function buildGiftMediaPayloads(key) {
                 encrypted: true,
                 mimeType: vid.file.type || "video/mp4",
                 title: vid.title,
-                duration: vid.duration // حفظ المدة للمستقبل
+                duration: vid.duration
             });
         }
     }
@@ -620,3 +597,603 @@ async function buildGiftMediaPayloads(key) {
 
     return { finalImages, finalVideos, finalAudioTracks, finalBgMusicUrl };
 }
+
+// ============================================================
+// 🎨 دالة عرض القوائم الاجتماعية
+// ============================================================
+function renderSocialList(containerId, list, placeholder, iconClass, color) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = "";
+
+    list.forEach((value, index) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:8px;margin-bottom:8px;align-items:center;";
+        row.innerHTML = `
+            <i class="${iconClass}" style="color:${color};font-size:1.1rem;min-width:24px;text-align:center;"></i>
+            <input type="text" value="${escapeHtml(value)}" placeholder="${placeholder}" style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
+            <button type="button" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:8px;padding:8px 12px;cursor:pointer;">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        `;
+
+        const input = row.querySelector("input");
+        const removeBtn = row.querySelector("button");
+
+        input.addEventListener("input", (e) => { list[index] = e.target.value; });
+
+        removeBtn.addEventListener("click", () => {
+            list.splice(index, 1);
+            renderSocialList(containerId, list, placeholder, iconClass, color);
+        });
+
+        container.appendChild(row);
+    });
+}
+
+function renderInstagramList() { renderSocialList("instagramList", bizInstagramList, "@username", "fa-brands fa-instagram", "#e1306c"); }
+function renderPhoneList() { renderSocialList("phoneList", bizPhoneList, "+962 7XXXXXXXX", "fa-solid fa-phone", "#22c55e"); }
+function renderWhatsappList() { renderSocialList("whatsappList", bizWhatsappList, "+962 7XXXXXXXX", "fa-brands fa-whatsapp", "#25D366"); }
+function renderWebsiteList() { renderSocialList("websiteList", bizWebsiteList, "https://example.com", "fa-solid fa-globe", "#3b82f6"); }
+function renderFacebookList() { renderSocialList("facebookList", bizFacebookList, "facebook.com/page", "fa-brands fa-facebook", "#1877f2"); }
+function renderLinkedinList() { renderSocialList("linkedinList", bizLinkedinList, "linkedin.com/in/...", "fa-brands fa-linkedin", "#0a66c2"); }
+
+document.getElementById("btnAddPhone")?.addEventListener("click", () => { bizPhoneList.push(""); renderPhoneList(); focusLastInput("phoneList"); });
+document.getElementById("btnAddInstagram")?.addEventListener("click", () => { bizInstagramList.push(""); renderInstagramList(); focusLastInput("instagramList"); });
+document.getElementById("btnAddWebsite")?.addEventListener("click", () => { bizWebsiteList.push(""); renderWebsiteList(); focusLastInput("websiteList"); });
+document.getElementById("btnAddWhatsapp")?.addEventListener("click", () => { bizWhatsappList.push(""); renderWhatsappList(); focusLastInput("whatsappList"); });
+document.getElementById("btnAddFacebook")?.addEventListener("click", () => { bizFacebookList.push(""); renderFacebookList(); focusLastInput("facebookList"); });
+document.getElementById("btnAddLinkedin")?.addEventListener("click", () => { bizLinkedinList.push(""); renderLinkedinList(); focusLastInput("linkedinList"); });
+
+// ============================================================
+// 🔐 Modal فك التشفير
+// ============================================================
+function showUnlockModal(cardId, card, onSuccess) {
+    const modal = document.getElementById("unlockModal");
+    const questionText = document.getElementById("unlockQuestionText");
+    const input = document.getElementById("unlockAnswerInput");
+    const errorMsg = document.getElementById("unlockError");
+    const btn = document.getElementById("btnUnlockConfirm");
+    const btnClose = document.getElementById("btnCloseUnlockModal");
+
+    questionText.textContent = card.securityQuestion || "غير محدد";
+    input.value = "";
+    errorMsg.style.display = "none";
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-unlock"></i> فتح الكرت';
+
+    modal.classList.add("active");
+
+    const handleConfirm = async () => {
+        const answer = input.value.trim();
+        if (!answer) {
+            errorMsg.textContent = "الرجاء إدخال الإجابة";
+            errorMsg.style.display = "block";
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق...';
+
+        try {
+            const salt = base64UrlToBytes(card.salt);
+            const key = await deriveFinalKey(answer, null, salt);
+
+            let testPassed = false;
+
+            if (card.message && typeof card.message === "object" && card.message.ciphertext) {
+                try { await decryptText(card.message.ciphertext, card.message.iv, key); testPassed = true; } catch (e) {}
+            }
+            if (!testPassed && card.images && card.images.length > 0 && typeof card.images[0] === "object") {
+                try {
+                    const imgData = card.images[0];
+                    const res = await fetch(imgData.url);
+                    const blob = await res.blob();
+                    await decryptFile(blob, base64UrlToBytes(imgData.iv), key);
+                    testPassed = true;
+                } catch (e) {}
+            }
+            if (!testPassed && card.events && card.events.length > 0 && card.events[0].message && typeof card.events[0].message === "object") {
+                try { await decryptText(card.events[0].message.ciphertext, card.events[0].message.iv, key); testPassed = true; } catch (e) {}
+            }
+            if (!testPassed && (!card.message || typeof card.message === "string")) {
+                testPassed = true;
+            }
+
+            if (testPassed) {
+                currentEncryptionKey = key;
+                sessionStorage.setItem(`enc_key_${cardId}`, "cached");
+                modal.classList.remove("active");
+                onSuccess(key);
+            } else {
+                errorMsg.textContent = "❌ الإجابة غير صحيحة";
+                errorMsg.style.display = "block";
+                input.value = "";
+                input.focus();
+            }
+        } catch (err) {
+            console.error(err);
+            errorMsg.textContent = "❌ الإجابة غير صحيحة";
+            errorMsg.style.display = "block";
+            input.value = "";
+            input.focus();
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-unlock"></i> فتح الكرت';
+        }
+    };
+
+    btn.onclick = handleConfirm;
+    btnClose.onclick = () => modal.classList.remove("active");
+    input.onkeypress = (e) => { if (e.key === "Enter") handleConfirm(); };
+    setTimeout(() => input.focus(), 100);
+}
+
+// ============================================================
+// 🔐 التحقق من تسجيل الدخول
+// ============================================================
+onAuthStateChanged(auth, async (user) => {
+    if (!user) { window.location.href = "login.html"; return; }
+    currentUser = user;
+
+    try {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        const userNameEl = document.getElementById("userName");
+        if (userSnap.exists()) {
+            const userData = userSnap.data();
+            const displayName = userData.name || user.email.split("@")[0];
+            if (userNameEl) userNameEl.textContent = displayName;
+        } else {
+            if (userNameEl) userNameEl.textContent = user.email.split("@")[0];
+        }
+    } catch (error) {
+        console.error("خطأ:", error);
+        const userNameEl = document.getElementById("userName");
+        if (userNameEl) userNameEl.textContent = user.email.split("@")[0];
+    }
+
+    await loadUserCards(user.uid);
+});
+
+document.getElementById("btnLogout")?.addEventListener("click", async () => {
+    sessionStorage.clear();
+    await signOut(auth);
+    window.location.href = "login.html";
+});
+
+// ============================================================
+// 🔗 ربط الكرت
+// ============================================================
+document.getElementById("btnClaimCard")?.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const btn = e.currentTarget;
+    const cardIdInput = document.getElementById("cardIdInput");
+    const cardId = cardIdInput.value.trim().toUpperCase();
+
+    if (!cardId) { alert("الرجاء إدخال رمز الكرت"); return; }
+    if (!currentUser) { alert("يجب تسجيل الدخول أولاً"); return; }
+
+    btn.disabled = true;
+    btn.innerText = "جاري الربط...";
+
+    try {
+        const cardRef = doc(db, "cards", cardId);
+        const cardSnap = await getDoc(cardRef);
+        if (!cardSnap.exists()) { alert("❌ هذا الكرت غير موجود"); return; }
+
+        const data = cardSnap.data();
+        if (data.ownerId && data.ownerId !== currentUser.uid) {
+            alert("❌ هذا الكرت مربوط بحساب آخر"); return;
+        }
+        if (data.ownerId === currentUser.uid) {
+            alert("⚠️ هذا الكرت مربوط بحسابك بالفعل"); return;
+        }
+
+        await updateDoc(cardRef, {
+            ownerId: currentUser.uid,
+            ownerEmail: currentUser.email,
+            claimedAt: serverTimestamp(),
+            type: data.type || null,
+            updatedAt: serverTimestamp()
+        });
+
+        alert("✅ تم ربط الكرت بنجاح!");
+        cardIdInput.value = "";
+        await loadUserCards(currentUser.uid);
+        openEditModal(cardId, { ...data, ownerId: currentUser.uid });
+    } catch (error) {
+        console.error(error);
+        alert("حدث خطأ: " + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "ربط الكرت";
+    }
+});
+
+// ============================================================
+// 📋 تحميل الكروت
+// ============================================================
+async function loadUserCards(uid) {
+    const myCardsList = document.getElementById("myCardsList");
+    if (!myCardsList) return;
+    myCardsList.innerHTML = "<p style='color:#94a3b8;'>جاري التحميل...</p>";
+
+    try {
+        const q = query(
+            collection(db, "cards"), 
+            where("ownerId", "==", uid),
+            limit(50)
+        );
+        const snapshot = await getDocs(q);
+
+        if (snapshot.empty) {
+            myCardsList.innerHTML = "<p style='color:#94a3b8;'>لا توجد منتجات مربوطة بحسابك بعد.</p>";
+            return;
+        }
+
+        myCardsList.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+            const card = docSnap.data();
+            const cardId = docSnap.id;
+            const type = CARD_TYPES.find(t => t.id === card.type);
+
+            const badge = type
+                ? `<div class="card-type-badge"><i class="fa-solid ${type.icon}"></i> ${type.label}</div>`
+                : `<div class="card-type-badge" style="color:#f87171;border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.1);">
+                    <i class="fa-solid fa-exclamation-triangle"></i> لم يتم تحديد النوع
+                   </div>`;
+
+            const lockIcon = card.salt 
+                ? `<i class="fa-solid fa-lock" style="color:#22c55e;font-size:0.85rem;" title="محمي"></i>` 
+                : `<i class="fa-solid fa-lock-open" style="color:#f59e0b;font-size:0.85rem;" title="عام"></i>`;
+
+            const cardEl = document.createElement("div");
+            cardEl.className = "my-card";
+            cardEl.innerHTML = `
+                ${badge}
+                <div>
+                    <h3>${escapeHtml(card.title) || "بدون عنوان"}</h3>
+                    <p>رمز الكرت: <strong>${cardId}</strong> ${lockIcon}</p>
+                </div>
+                <button class="btn-edit-memory" data-id="${cardId}">
+                    <i class="fa-solid fa-pen"></i> ${type ? "تعديل الكرت" : "اختر النوع الآن"}
+                </button>
+            `;
+
+            cardEl.querySelector(".btn-edit-memory").addEventListener("click", () => {
+                requestEditWithPassword(cardId, card);
+            });
+            myCardsList.appendChild(cardEl);
+        });
+    } catch (error) {
+        console.error(error);
+        myCardsList.innerHTML = "<p style='color:#f87171;'>فشل تحميل المنتجات</p>";
+    }
+}
+
+// ============================================================
+// 🔐 طلب الإجابة قبل التعديل
+// ============================================================
+async function requestEditWithPassword(cardId, card) {
+    if (!card.salt || !card.protected) {
+        currentEncryptionKey = null;
+        openEditModal(cardId, card);
+        return;
+    }
+
+    if (currentEncryptionKey && sessionStorage.getItem(`enc_key_${cardId}`)) {
+        openEditModal(cardId, card);
+        return;
+    }
+
+    showUnlockModal(cardId, card, () => {
+        openEditModal(cardId, card);
+    });
+}
+
+// ============================================================
+// 🖼️ عرض أنواع الكروت
+// ============================================================
+function renderTypeSelector() {
+    const typeSelector = document.getElementById("typeSelector");
+    if (!typeSelector) return;
+
+    typeSelector.innerHTML = "";
+
+    CARD_TYPES.forEach(t => {
+        const option = document.createElement("div");
+        option.className = "type-option";
+        option.dataset.typeId = t.id;
+
+        const badgeHtml = t.protected
+            ? `<div class="type-badge protected">🔒 محمي</div>`
+            : `<div class="type-badge public">🌐 عام</div>`;
+
+        option.innerHTML = `
+            ${badgeHtml}
+            <i class="fa-solid ${t.icon}"></i>
+            <span>${t.label}</span>
+            <small>${t.desc}</small>
+        `;
+
+        option.addEventListener("click", () => {
+            document.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected"));
+            option.classList.add("selected");
+            selectedType = t;
+            const btnConfirmType = document.getElementById("btnConfirmType");
+            if (btnConfirmType) btnConfirmType.disabled = false;
+        });
+
+        typeSelector.appendChild(option);
+    });
+}
+
+// ============================================================
+// 📝 فتح نافذة التعديل
+// ============================================================
+async function openEditModal(cardId, card) {
+    currentCard = { ...card, id: cardId };
+
+    const editCardIdEl = document.getElementById("editCardId");
+    const stepTypeSelect = document.getElementById("stepTypeSelect");
+    const stepCardFields = document.getElementById("stepCardFields");
+    const modalTitle = document.getElementById("modalTitle");
+    const editModal = document.getElementById("editModal");
+
+    if (editCardIdEl) editCardIdEl.value = cardId;
+
+    resetFormState();
+
+    const existingType = card.type ? CARD_TYPES.find(t => t.id === card.type) : null;
+
+    if (existingType) {
+        selectedType = existingType;
+        hide(stepTypeSelect);
+        show(stepCardFields);
+        await showCardFields(card);
+    } else {
+        selectedType = null;
+        renderTypeSelector();
+        const btnConfirmType = document.getElementById("btnConfirmType");
+        if (btnConfirmType) btnConfirmType.disabled = true;
+        show(stepTypeSelect);
+        hide(stepCardFields);
+        if (modalTitle) {
+            modalTitle.innerHTML = `<i class="fa-solid fa-list"></i> اختر نوع الكرت`;
+        }
+    }
+
+    editModal.classList.add("active");
+}
+
+// ============================================================
+// 🔄 إعادة تعيين الحالة
+// ============================================================
+function resetFormState() {
+    giftImagesState = [];
+    giftVideosState = [];
+    giftSongState = null;
+    giftBgMusicState = null;
+
+    bizNewLogo = null;
+    bizCurrentLogo = "";
+    bizInstagramList = [];
+    bizPhoneList = [];
+    bizWebsiteList = [];
+    bizWhatsappList = [];
+    bizFacebookList = [];
+    bizLinkedinList = [];
+
+    newBgMusicFile = null;
+    petNewPhoto = null;
+    petCurrentPhoto = "";
+    eventsState = [];
+
+    const ids = [
+        "restName", "restDesc", "restPhone",
+        "giftTitle", "giftMessage", "bookTitle",
+        "bizName", "bizJobTitle", "bizCompany", "bizBio", "bizServices",
+        "bizEmail", "bizAddress", "bizGoogleReview",
+        "petName", "petType", "petBreed", "petAge", "petWeight",
+        "petColor", "petNotes", "petVaccinations",
+        "petOwnerName", "petOwnerPhone", "petAddress",
+        "securityQuestionInput", "securityAnswerInput", "securityAnswerConfirm"
+    ];
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+
+    const fileIds = ["restLogo", "giftImages", "giftVideoInput", "giftSongInput", "bizLogo", "editBgMusic", "petPhoto"];
+    fileIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+
+    const statusIds = ["restLogoStatus", "giftImagesStatus", "giftVideoStatus", "bizLogoStatus", "bgMusicStatus", "petPhotoStatus"];
+    statusIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = "";
+    });
+
+    const restLogoContainerEl = document.getElementById("restLogoContainer");
+    if (restLogoContainerEl) restLogoContainerEl.innerHTML = "";
+    
+    const giftCurrentImagesEl = document.getElementById("giftCurrentImages");
+    if (giftCurrentImagesEl) giftCurrentImagesEl.innerHTML = "";
+
+    const giftImagesCountEl = document.getElementById("giftImagesCount");
+    if (giftImagesCountEl) giftImagesCountEl.textContent = "0";
+
+    const bizLogoContainerEl = document.getElementById("bizLogoContainer");
+    if (bizLogoContainerEl) bizLogoContainerEl.innerHTML = "";
+
+    const petPhotoContainerEl = document.getElementById("petPhotoContainer");
+    if (petPhotoContainerEl) petPhotoContainerEl.innerHTML = "";
+
+    const eventsListEl = document.getElementById("eventsList");
+    if (eventsListEl) eventsListEl.innerHTML = "";
+
+    ["instagramList", "phoneList", "websiteList", "whatsappList", "facebookList", "linkedinList"]
+        .forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = "";
+        });
+
+    // تصفير واجهة كرت الهدية
+    if (typeof renderGiftPhotos === "function") renderGiftPhotos();
+    if (typeof renderGiftVideos === "function") renderGiftVideos();
+    if (typeof updateVideoDuration === "function") updateVideoDuration();
+    if (typeof renderGiftSong === "function") renderGiftSong();
+    if (typeof renderGiftBgMusic === "function") renderGiftBgMusic();
+}
+
+// ============================================================
+// ✅ تأكيد النوع
+// ============================================================
+document.getElementById("btnConfirmType")?.addEventListener("click", async () => {
+    if (!selectedType) {
+        alert("يرجى اختيار نوع الكرت أولاً");
+        return;
+    }
+    await showCardFields(currentCard || {});
+});
+
+// ============================================================
+// 📋 عرض الحقول حسب النوع
+// ============================================================
+async function showCardFields(card) {
+    if (!selectedType) return;
+
+    hide(document.getElementById("stepTypeSelect"));
+    show(document.getElementById("stepCardFields"));
+
+    const modalTitle = document.getElementById("modalTitle");
+    if (modalTitle) modalTitle.innerHTML = `<i class="fa-solid ${selectedType.icon}"></i> ${selectedType.label}`;
+
+    hide(document.getElementById("giftFields"));
+    hide(document.getElementById("bookFields"));
+    hide(document.getElementById("businessFields"));
+    hide(document.getElementById("petFields"));
+    hide(document.getElementById("restaurantFields")); // إضافة تبويب المطعم
+
+    const protectionSection = document.getElementById("protectionSection");
+    if (selectedType.protected) {
+        show(protectionSection);
+        if (card.securityQuestion) {
+            document.getElementById("securityQuestionInput").value = card.securityQuestion;
+        }
+    } else {
+        hide(protectionSection);
+    }
+
+    // ========== كرت هدية ==========
+    if (selectedType.id === "gift") {
+        show(document.getElementById("giftFields"));
+        document.getElementById("giftTitle").value = card.title || "";
+
+        if (card.message && typeof card.message === "object" && card.message.ciphertext) {
+            try {
+                if (currentEncryptionKey) {
+                    const decrypted = await decryptText(card.message.ciphertext, card.message.iv, currentEncryptionKey);
+                    document.getElementById("giftMessage").value = decrypted;
+                } else {
+                    document.getElementById("giftMessage").value = "";
+                    document.getElementById("giftMessage").placeholder = "🔒 الرسالة مشفرة";
+                }
+            } catch (e) {
+                document.getElementById("giftMessage").value = "";
+                document.getElementById("giftMessage").placeholder = "⚠️ الإجابة خاطئة";
+            }
+        } else {
+            document.getElementById("giftMessage").value = card.message || "";
+        }
+
+        hydrateGiftMediaFromCard(card);
+    }
+}
+
+// ============================================================
+// 💾 حفظ التعديلات
+// ============================================================
+async function handleSaveCard(e) {
+    if (e) e.preventDefault();
+    if (!currentCard || !selectedType) return;
+
+    const btnSave = document.getElementById("btnSaveCard") || document.getElementById("btnSaveData");
+    if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...';
+    }
+
+    try {
+        let keyToUse = currentEncryptionKey;
+
+        if (selectedType.protected) {
+            const answerInput = document.getElementById("securityAnswerInput")?.value?.trim();
+            if (answerInput) {
+                const saltBytes = currentCard.salt
+                    ? base64UrlToBytes(currentCard.salt)
+                    : generateSalt();
+                keyToUse = await deriveFinalKey(answerInput, null, saltBytes);
+                currentEncryptionKey = keyToUse;
+            }
+        }
+
+        const updatePayload = {
+            type: selectedType.id,
+            updatedAt: serverTimestamp()
+        };
+
+        if (selectedType.id === "gift") {
+            const titleVal = document.getElementById("giftTitle")?.value?.trim() || "";
+            const msgVal = document.getElementById("giftMessage")?.value || "";
+            updatePayload.title = titleVal;
+
+            if (msgVal) {
+                if (keyToUse) {
+                    const encryptedMsg = await encryptText(msgVal, keyToUse);
+                    updatePayload.message = {
+                        ciphertext: encryptedMsg.ciphertext,
+                        iv: encryptedMsg.iv,
+                        encrypted: true
+                    };
+                } else {
+                    updatePayload.message = msgVal;
+                }
+            } else {
+                updatePayload.message = deleteField();
+            }
+
+            const payloads = await buildGiftMediaPayloads(keyToUse);
+            
+            updatePayload.images = payloads.finalImages;
+            updatePayload.videos = payloads.finalVideos;
+            updatePayload.video = payloads.finalVideos.length > 0 ? payloads.finalVideos[0] : deleteField();
+            updatePayload.audioTracks = payloads.finalAudioTracks;
+            updatePayload.bgMusicUrl = payloads.finalBgMusicUrl || deleteField();
+        }
+
+        await updateDoc(doc(db, "cards", currentCard.id), updatePayload);
+        alert("✅ تم حفظ التعديلات بنجاح!");
+        document.getElementById("editModal").classList.remove("active");
+        await loadUserCards(currentUser.uid);
+    } catch (error) {
+        console.error(error);
+        alert("❌ حدث خطأ أثناء الحفظ: " + error.message);
+    } finally {
+        if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.innerHTML = '<i class="fa-solid fa-save"></i> حفظ الكرت';
+        }
+    }
+}
+
+document.getElementById("btnSaveCard")?.addEventListener("click", handleSaveCard);
+document.getElementById("btnSaveData")?.addEventListener("click", handleSaveCard);
+document.getElementById("editCardForm")?.addEventListener("submit", handleSaveCard);
+
+// إغلاق النوافذ
+document.getElementById("btnCloseModal")?.addEventListener("click", () => {
+    document.getElementById("editModal").classList.remove("active");
+});
