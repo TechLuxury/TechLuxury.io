@@ -344,8 +344,8 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-carousel-viewport {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
     scrollbar-width: none; -ms-overflow-style: none;
-    padding: 24px 0; cursor: grab; 
-    touch-action: pan-x pan-y; 
+    padding: 24px 0; cursor: grab;
+    touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
 }
@@ -355,8 +355,8 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-carousel-track {
     display: flex;
     align-items: center;
-    gap: 0; 
-    padding: 0 calc(50vw - 38vw); 
+    gap: 0;
+    padding: 0 calc(50vw - 38vw);
     direction: ltr;
 }
 
@@ -445,7 +445,7 @@ body:has(.tl-gift-card) #lightbox img {
     bottom: 20px; left: 50%; transform: translateX(-50%);
     padding: 8px 18px;
     border-radius: 999px;
-    background: rgba(10,8,12,0.8); 
+    background: rgba(10,8,12,0.8);
     backdrop-filter: blur(8px);
     color: var(--tl-champagne);
     font-family: "Tajawal", sans-serif;
@@ -1029,8 +1029,8 @@ body:has(.tl-gift-card) #lightbox img {
    ──────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
     .tl-gift-section-nav { display: none; }
-    .tl-gift-video-volume { display: none; } 
-    
+    .tl-gift-video-volume { display: none; }
+
     /* إعطاء مساحة تنفس للفيديو على الهاتف حتى لا يغطي الشاشة بالكامل */
     .tl-gift-video-modal {
         padding: 16px;
@@ -1086,4 +1086,130 @@ body:has(.tl-gift-card) #lightbox img {
     .tl-gift-revealed .tl-gift-video-tile,
     .tl-gift-revealed .tl-gift-playlist-item,
     .tl-gift-revealed .tl-gift-message-card { animation: none !important; }
+}
+
+/* ════════════════════════════════════════════════════════════
+   ✨ NEW ADDITIONS — Background Image & Single Music Player
+   (أُضيفت في نهاية الملف كما هي دون تعديل)
+   ════════════════════════════════════════════════════════════ */
+
+/* ────────────────────────────────────────────────────────────
+   BACKGROUND IMAGE SUPPORT
+   ──────────────────────────────────────────────────────────── */
+.tl-gift-card.has-bg-image::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--tl-bg-image);
+    background-size: cover;
+    background-position: center;
+    opacity: 0.15; /* شفافية للحفاظ على وضوح النصوص */
+    z-index: -1;
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0) 100%);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0) 100%);
+}
+
+/* ────────────────────────────────────────────────────────────
+   SINGLE MUSIC PLAYER (Minimalist)
+   ──────────────────────────────────────────────────────────── */
+.tl-gift-music-section {
+    margin: 3rem 0;
+    display: flex;
+    justify-content: center;
+}
+
+.tl-gift-music-player {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    background: rgba(20, 16, 26, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(212, 163, 116, 0.2);
+    padding: 1.5rem 2.5rem;
+    border-radius: 999px; /* شكل كبسولة أنيق */
+    box-shadow: 0 16px 40px rgba(0,0,0,0.4);
+}
+
+.tl-gift-music-message {
+    font-family: "Amiri", "Tajawal", serif;
+    font-size: 1.1rem;
+    color: var(--tl-champagne);
+    margin: 0;
+    text-align: center;
+    font-style: italic;
+    opacity: 0.9;
+}
+
+.tl-gift-music-btn {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 1px solid rgba(212, 163, 116, 0.4);
+    background: linear-gradient(135deg, #D4A374, #B8895E);
+    color: #0A080C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(212, 163, 116, 0.3);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.tl-gift-music-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 12px 30px rgba(212, 163, 116, 0.5);
+}
+
+/* Animated Wave */
+.tl-gift-music-wave {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+}
+
+.tl-gift-music-wave span {
+    display: block;
+    width: 4px;
+    height: 8px;
+    background-color: var(--tl-rose-gold);
+    border-radius: 2px;
+    opacity: 0.5;
+    transition: height 0.3s ease, opacity 0.3s ease;
+}
+
+.tl-gift-music-wave.is-playing span {
+    animation: tlWave 1s ease-in-out infinite;
+    opacity: 1;
+}
+
+.tl-gift-music-wave.is-playing span:nth-child(1) { animation-delay: 0.0s; }
+.tl-gift-music-wave.is-playing span:nth-child(2) { animation-delay: 0.2s; }
+.tl-gift-music-wave.is-playing span:nth-child(3) { animation-delay: 0.4s; }
+.tl-gift-music-wave.is-playing span:nth-child(4) { animation-delay: 0.2s; }
+.tl-gift-music-wave.is-playing span:nth-child(5) { animation-delay: 0.0s; }
+
+@keyframes tlWave {
+    0%, 100% { height: 8px; }
+    50% { height: 24px; }
+}
+
+@media (max-width: 640px) {
+    .tl-gift-music-player {
+        padding: 1.25rem 1.5rem;
+        border-radius: 20px;
+        width: 90%;
+    }
+    .tl-gift-music-message {
+        font-size: 1rem;
+    }
+    .tl-gift-music-btn {
+        width: 54px;
+        height: 54px;
+        font-size: 1.2rem;
+    }
 }
