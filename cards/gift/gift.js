@@ -138,6 +138,7 @@ export async function render(card, cardId, key) {
             url,
             title: (typeof a === "object" && a && a.title) || `مقطع ${i + 1}`,
             artist: (typeof a === "object" && a && a.artist) || "",
+            message: (typeof a === "object" && a && a.message) || "",
             cover
         };
     }));
@@ -146,13 +147,29 @@ export async function render(card, cardId, key) {
     bgMusicUrl = (typeof card.bgMusicUrl === "string" && card.bgMusicUrl) ? card.bgMusicUrl : null;
     startEffect("hearts", typeInfo.color);
 
+    // تحميل خلفية الصفحة
+    let bgImageUrl = null;
+    if (card.backgroundImage && card.backgroundImage.url) {
+        bgImageUrl = await loadEncryptedImage(card.backgroundImage, state.currentEncryptionKey).catch(() => null);
+    }
+
+    // حقن الـ HTML
     dom.viewContainer.innerHTML = buildGiftHtml(card, messageText);
+
+    // تطبيق خلفية الصفحة
+    if (bgImageUrl) {
+        const cardEl = document.querySelector(".tl-gift-card");
+        if (cardEl) {
+            cardEl.style.setProperty('--tl-bg-image', `url(${bgImageUrl})`);
+            cardEl.classList.add("has-bg-image");
+        }
+    }
 
     bindOpenExperience();
     bindBgMusic();
     bindGallery();
     bindVideos();
-    bindAudioList();
+    bindMusicPlayer();
     bindSectionNav();
     setupScrollReveal();
 
@@ -206,7 +223,7 @@ function buildGiftHtml(card, message) {
             ${message ? buildMessage(message) : ""}
             ${giftImages.length ? buildGallery() : ""}
             ${giftVideos.length ? buildVideos() : ""}
-            ${audioTracks.length ? buildAudioListHtml() : ""}
+            ${audioTracks.length ? buildMusicPlayerHtml() : ""}
             ${buildFooter()}
         </div>
         ${bgMusicUrl ? buildBgMusicUi() : ""}
@@ -282,37 +299,23 @@ function buildVideos() {
     </section>`;
 }
 
-function buildAudioListHtml() {
+function buildMusicPlayerHtml() {
+    const track = audioTracks[0]; // نأخذ الأغنية الأولى فقط
+    if (!track) return "";
+
+    const message = track.message || "";
+
     return `
-    <section class="tl-gift-section" id="tl-gift-section-audio">
-        <div class="tl-gift-section-head">
-            <h3 class="tl-gift-section-title"><i class="fa-solid fa-music"></i> قائمة التشغيل (${audioTracks.length})</h3>
-        </div>
-        <div class="tl-gift-playlist">
-            <div class="tl-gift-playlist-controls">
-                <button type="button" class="tl-gift-ctrl" data-audio-ctrl="prev" aria-label="السابق"><i class="fa-solid fa-backward-step"></i></button>
-                <button type="button" class="tl-gift-ctrl tl-gift-ctrl-play" data-audio-ctrl="play" aria-label="تشغيل"><i class="fa-solid fa-play"></i></button>
-                <button type="button" class="tl-gift-ctrl" data-audio-ctrl="next" aria-label="التالي"><i class="fa-solid fa-forward-step"></i></button>
-                <div class="tl-gift-playlist-progress">
-                    <div class="tl-gift-playlist-bar" id="tlGiftAudioBar"><div class="tl-gift-playlist-fill" id="tlGiftAudioFill"></div></div>
-                    <div class="tl-gift-playlist-times">
-                        <span id="tlGiftAudioCurrent">0:00</span><span id="tlGiftAudioDuration">0:00</span>
-                    </div>
-                </div>
+    <section class="tl-gift-section tl-gift-music-section" id="tl-gift-section-audio">
+        <div class="tl-gift-music-player">
+            ${message ? `<p class="tl-gift-music-message">"${escapeHtml(message)}"</p>` : ""}
+            <button type="button" class="tl-gift-music-btn" id="tlGiftMusicBtn" aria-label="تشغيل الأغنية">
+                <i class="fa-solid fa-play"></i>
+            </button>
+            <div class="tl-gift-music-wave" id="tlGiftMusicWave">
+                <span></span><span></span><span></span><span></span><span></span>
             </div>
-            <ul class="tl-gift-playlist-items">
-                ${audioTracks.map((t, i) => `
-                    <li class="tl-gift-playlist-item" data-index="${i}" role="button" tabindex="0" style="--i:${i}" aria-label="تشغيل ${escapeHtml(t.title)}">
-                        <span class="tl-gift-track-cover">${t.cover ? `<img src="${t.cover}" alt="">` : `<i class="fa-solid fa-music"></i>`}</span>
-                        <span class="tl-gift-track-meta">
-                            <span class="tl-gift-track-title">${escapeHtml(t.title)}</span>
-                            ${t.artist ? `<span class="tl-gift-track-artist">${escapeHtml(t.artist)}</span>` : ""}
-                        </span>
-                        <span class="tl-gift-track-play"><i class="fa-solid fa-play"></i></span>
-                    </li>
-                `).join("")}
-            </ul>
-            <audio id="tlGiftAudioEl" preload="metadata" playsinline></audio>
+            <audio id="tlGiftAudioEl" src="${track.url}" preload="metadata" playsinline></audio>
         </div>
     </section>`;
 }
@@ -342,24 +345,21 @@ function buildBgMusicUi() {
     </div>`;
 }
 
-// ... (باقي الكود كما هو تماماً حتى تصل إلى دالة buildVideoModal) ...
-
 function buildVideoModal() {
     return `
     <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="tl-gift-cinematic-frame" id="tlGiftCinematicFrame">
-            <!-- إضافة playsinline و webkit-playsinline يمنع الهواتف من تكبير الفيديو تلقائياً -->
             <video id="tlGiftVideoEl" playsinline webkit-playsinline preload="metadata"></video>
-            
+
             <div class="tl-gift-video-ui">
                 <div class="tl-gift-video-top-bar">
                     <button type="button" class="tl-gift-video-close" id="tlGiftVideoClose" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                
+
                 <div class="tl-gift-video-center">
                     <button type="button" class="tl-gift-video-big-play" id="tlGiftVideoBigPlay" aria-label="تشغيل"><i class="fa-solid fa-play"></i></button>
                 </div>
-                
+
                 <div class="tl-gift-video-bottom-bar">
                     <div class="tl-gift-video-progress" id="tlGiftVideoProgress">
                         <div class="tl-gift-video-progress-fill" id="tlGiftVideoProgressFill"></div>
@@ -379,8 +379,6 @@ function buildVideoModal() {
         </div>
     </div>`;
 }
-
-// ... (باقي الكود كما هو تماماً) ...
 
 function buildMiniPlayer() {
     return `
@@ -535,7 +533,7 @@ function bindGallery() {
         activeIndex = newIndex;
         cards.forEach((card, i) => {
             card.classList.remove("is-active", "is-prev", "is-next");
-            
+
             if (i === newIndex) {
                 card.classList.add("is-active");
                 card.setAttribute("tabindex", "0");
@@ -555,7 +553,7 @@ function bindGallery() {
     cards.forEach((card, i) => {
         const onTap = (e) => {
             if (Date.now() < carouselSuppressClickUntil) return;
-            
+
             if (i !== activeIndex) return;
 
             const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
@@ -605,10 +603,10 @@ function bindGallery() {
             }
         });
     }, { root: viewport, rootMargin: "0px -40% 0px -40%", threshold: 0 });
-    
+
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
-    
+
     updateActiveState(0);
 }
 
@@ -629,7 +627,7 @@ function bindVideos() {
     const muteBtn = document.getElementById("tlGiftVideoMute");
     const volumeSlider = document.getElementById("tlGiftVideoVolume");
     const fullscreenBtn = document.getElementById("tlGiftVideoFullscreen");
-    
+
     if (!modal || !video || !frame) return;
 
     audioManager.registerForeground(video);
@@ -658,7 +656,7 @@ function bindVideos() {
         const isPaused = video.paused;
         playBtn.innerHTML = isPaused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
         bigPlayBtn.innerHTML = isPaused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
-        
+
         if (isPaused) {
             bigPlayBtn.classList.remove("is-playing");
             frame.classList.remove("is-idle");
@@ -676,11 +674,11 @@ function bindVideos() {
         video.src = data.url;
         video.volume = volumeSlider ? parseFloat(volumeSlider.value) : 1;
         video.muted = false;
-        
+
         modal.classList.add("tl-gift-active");
         modal.setAttribute("aria-hidden", "false");
         document.body.style.overflow = "hidden";
-        
+
         video.play().catch(() => {});
         closeBtn?.focus({ preventScroll: true });
         updatePlayState();
@@ -691,10 +689,10 @@ function bindVideos() {
         modal.classList.remove("tl-gift-active");
         modal.setAttribute("aria-hidden", "true");
         document.body.style.overflow = "";
-        
+
         if (idleTimeout) clearTimeout(idleTimeout);
         frame.classList.remove("is-idle");
-        
+
         if (lastFocused && typeof lastFocused.focus === "function") {
             try { lastFocused.focus({ preventScroll: true }); } catch {}
         }
@@ -722,8 +720,8 @@ function bindVideos() {
     };
 
     const onVolumeChange = () => {
-        muteBtn.innerHTML = video.muted || video.volume === 0 
-            ? '<i class="fa-solid fa-volume-xmark"></i>' 
+        muteBtn.innerHTML = video.muted || video.volume === 0
+            ? '<i class="fa-solid fa-volume-xmark"></i>'
             : '<i class="fa-solid fa-volume-high"></i>';
         if (volumeSlider && !video.muted) {
             volumeSlider.value = video.volume;
@@ -771,18 +769,18 @@ function bindVideos() {
     bigPlayBtn.addEventListener("click", togglePlay);
     playBtn.addEventListener("click", togglePlay);
     video.addEventListener("click", togglePlay);
-    
+
     progressBar.addEventListener("click", onProgressClick);
     video.addEventListener("timeupdate", onTimeUpdate);
     video.addEventListener("play", updatePlayState);
     video.addEventListener("pause", updatePlayState);
-    
+
     muteBtn.addEventListener("click", onMuteToggle);
     volumeSlider?.addEventListener("input", onVolumeInput);
     video.addEventListener("volumechange", onVolumeChange);
-    
+
     fullscreenBtn.addEventListener("click", onFullscreen);
-    
+
     frame.addEventListener("mousemove", resetIdleTimer);
     frame.addEventListener("touchstart", resetIdleTimer, {passive: true});
     video.addEventListener("ended", () => {
@@ -795,183 +793,69 @@ function bindVideos() {
         closeBtn?.removeEventListener("click", closeVideo);
         modal.removeEventListener("click", onBackdrop);
         document.removeEventListener("keydown", onKey);
-        
+
         bigPlayBtn.removeEventListener("click", togglePlay);
         playBtn.removeEventListener("click", togglePlay);
         video.removeEventListener("click", togglePlay);
-        
+
         progressBar.removeEventListener("click", onProgressClick);
         video.removeEventListener("timeupdate", onTimeUpdate);
         video.removeEventListener("play", updatePlayState);
         video.removeEventListener("pause", updatePlayState);
-        
+
         muteBtn.removeEventListener("click", onMuteToggle);
         volumeSlider?.removeEventListener("input", onVolumeInput);
         video.removeEventListener("volumechange", onVolumeChange);
-        
+
         fullscreenBtn.removeEventListener("click", onFullscreen);
         frame.removeEventListener("mousemove", resetIdleTimer);
         frame.removeEventListener("touchstart", resetIdleTimer);
-        
+
         audioManager.unregisterForeground(video);
     });
 }
 
 /* ────────────────────────────────────────────────────────────
-   Audio playlist + mini player
+   Music player (single track)
    ──────────────────────────────────────────────────────────── */
-function bindAudioList() {
-    if (!audioTracks.length) return;
+function bindMusicPlayer() {
     const audio = document.getElementById("tlGiftAudioEl");
-    const items = document.querySelectorAll(".tl-gift-playlist-item");
-    const playBtn = document.querySelector('[data-audio-ctrl="play"]');
-    const prevBtn = document.querySelector('[data-audio-ctrl="prev"]');
-    const nextBtn = document.querySelector('[data-audio-ctrl="next"]');
-    const bar = document.getElementById("tlGiftAudioBar");
-    const fill = document.getElementById("tlGiftAudioFill");
-    const curEl = document.getElementById("tlGiftAudioCurrent");
-    const durEl = document.getElementById("tlGiftAudioDuration");
-    const miniPlayer = document.getElementById("tlGiftMiniPlayer");
-    const miniToggle = document.getElementById("tlGiftMiniToggle");
-    const miniTitle = document.getElementById("tlGiftMiniTitle");
-    const miniFill = document.getElementById("tlGiftMiniFill");
-    if (!audio) return;
-
-    let currentIndex = -1;
-
-    const fmt = (s) => {
-        if (!Number.isFinite(s) || s < 0) return "0:00";
-        const m = Math.floor(s / 60);
-        const sec = Math.floor(s % 60);
-        return `${m}:${sec.toString().padStart(2, "0")}`;
-    };
-
-    const setActive = (idx) => {
-        currentIndex = idx;
-        items.forEach((el, i) => el.classList.toggle("tl-gift-track-active", i === idx));
-        updateMini();
-    };
-
-    const updatePlayIcon = () => {
-        if (!playBtn) return;
-        playBtn.innerHTML = audio.paused
-            ? '<i class="fa-solid fa-play"></i>'
-            : '<i class="fa-solid fa-pause"></i>';
-        playBtn.setAttribute("aria-label", audio.paused ? "تشغيل" : "إيقاف مؤقت");
-    };
-
-    const updateMini = () => {
-        if (!miniPlayer) return;
-        if (currentIndex >= 0) {
-            miniPlayer.classList.add("is-visible");
-            miniPlayer.setAttribute("aria-hidden", "false");
-        } else {
-            miniPlayer.classList.remove("is-visible");
-            miniPlayer.setAttribute("aria-hidden", "true");
-        }
-        if (miniTitle) {
-            const t = audioTracks[currentIndex];
-            miniTitle.textContent = t ? t.title : "";
-        }
-        if (miniToggle) {
-            miniToggle.innerHTML = audio.paused
-                ? '<i class="fa-solid fa-play"></i>'
-                : '<i class="fa-solid fa-pause"></i>';
-            miniToggle.setAttribute("aria-label", audio.paused ? "تشغيل" : "إيقاف مؤقت");
-        }
-    };
-
-    const loadTrack = async (idx, autoplay = true) => {
-        if (idx < 0) idx = audioTracks.length - 1;
-        if (idx >= audioTracks.length) idx = 0;
-        const track = audioTracks[idx];
-        if (!track) return;
-        audio._tlSwitching = true;
-        audio.src = track.url;
-        setActive(idx);
-        if (autoplay) { try { await audio.play(); } catch {} }
-        setTimeout(() => { audio._tlSwitching = false; }, 300);
-    };
+    const btn = document.getElementById("tlGiftMusicBtn");
+    const wave = document.getElementById("tlGiftMusicWave");
+    if (!audio || !btn) return;
 
     audioManager.registerForeground(audio);
 
-    const onTimeUpdate = () => {
-        if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            const pct = (audio.currentTime / audio.duration) * 100;
-            if (fill) fill.style.width = pct + "%";
-            if (miniFill) miniFill.style.width = pct + "%";
-        }
-        if (curEl) curEl.textContent = fmt(audio.currentTime);
-    };
-    const onLoadedMeta = () => { if (durEl) durEl.textContent = fmt(audio.duration); };
-    const onPlay = () => { updatePlayIcon(); updateMini(); };
-    const onPause = () => { updatePlayIcon(); updateMini(); };
-    const onEnded = () => {
-        if (currentIndex < audioTracks.length - 1) {
-            audio._tlSwitching = true;
-            loadTrack(currentIndex + 1, true);
+    const togglePlay = () => {
+        if (audio.paused) {
+            audio.play().catch(() => {});
+        } else {
+            audio.pause();
         }
     };
 
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("loadedmetadata", onLoadedMeta);
-    audio.addEventListener("play", onPlay);
-    audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onEnded);
-
-    const onPlayClick = () => {
-        if (currentIndex === -1 && audioTracks.length) { loadTrack(0, true); return; }
-        if (audio.paused) audio.play().catch(() => {});
-        else audio.pause();
-    };
-    const onPrevClick = () => loadTrack(currentIndex <= 0 ? audioTracks.length - 1 : currentIndex - 1, true);
-    const onNextClick = () => loadTrack(currentIndex >= audioTracks.length - 1 ? 0 : currentIndex + 1, true);
-    const onMiniToggle = () => {
-        if (currentIndex === -1 && audioTracks.length) { loadTrack(0, true); return; }
-        if (audio.paused) audio.play().catch(() => {});
-        else audio.pause();
+    const updateUI = () => {
+        if (audio.paused) {
+            btn.innerHTML = '<i class="fa-solid fa-play"></i>';
+            btn.classList.remove("is-playing");
+            wave?.classList.remove("is-playing");
+        } else {
+            btn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+            btn.classList.add("is-playing");
+            wave?.classList.add("is-playing");
+        }
     };
 
-    playBtn?.addEventListener("click", onPlayClick);
-    prevBtn?.addEventListener("click", onPrevClick);
-    nextBtn?.addEventListener("click", onNextClick);
-    miniToggle?.addEventListener("click", onMiniToggle);
-
-    const onSeek = (e) => {
-        if (!bar || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-        const rect = bar.getBoundingClientRect();
-        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-        audio.currentTime = ratio * audio.duration;
-    };
-    bar?.addEventListener("click", onSeek);
-
-    items.forEach((item, idx) => {
-        const onItemSelect = () => {
-            if (currentIndex === idx && !audio.paused) audio.pause();
-            else loadTrack(idx, true);
-        };
-        const onItemKey = (e) => {
-            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onItemSelect(); }
-        };
-        item.addEventListener("click", onItemSelect);
-        item.addEventListener("keydown", onItemKey);
-        cleanupFns.push(() => {
-            item.removeEventListener("click", onItemSelect);
-            item.removeEventListener("keydown", onItemKey);
-        });
-    });
+    btn.addEventListener("click", togglePlay);
+    audio.addEventListener("play", updateUI);
+    audio.addEventListener("pause", updateUI);
+    audio.addEventListener("ended", updateUI);
 
     cleanupFns.push(() => {
-        audio.removeEventListener("timeupdate", onTimeUpdate);
-        audio.removeEventListener("loadedmetadata", onLoadedMeta);
-        audio.removeEventListener("play", onPlay);
-        audio.removeEventListener("pause", onPause);
-        audio.removeEventListener("ended", onEnded);
-        playBtn?.removeEventListener("click", onPlayClick);
-        prevBtn?.removeEventListener("click", onPrevClick);
-        nextBtn?.removeEventListener("click", onNextClick);
-        miniToggle?.removeEventListener("click", onMiniToggle);
-        bar?.removeEventListener("click", onSeek);
+        btn.removeEventListener("click", togglePlay);
+        audio.removeEventListener("play", updateUI);
+        audio.removeEventListener("pause", updateUI);
+        audio.removeEventListener("ended", updateUI);
         audioManager.unregisterForeground(audio);
         try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch {}
     });
