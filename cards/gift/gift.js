@@ -166,6 +166,7 @@ export async function render(card, cardId, key) {
     }
 
     bindOpenExperience();
+    bindEnvelope(); // <-- سطر جديد
     bindBgMusic();
     bindGallery();
     bindVideos();
@@ -233,19 +234,40 @@ function buildGiftHtml(card, message) {
     </div>`;
 }
 
+/* ────────────────────────────────────────────────────────────
+   ✉️ Message — Envelope reveal
+   ──────────────────────────────────────────────────────────── */
 function buildMessage(message) {
+    const isArabic = /[\u0600-\u06FF]/.test(message);
+    const dir = isArabic ? 'rtl' : 'ltr';
     return `
-    <section class="tl-gift-section tl-gift-section--light" id="tl-gift-section-letter">
-        <div class="tl-gift-section-head">
-            <h3 class="tl-gift-section-title"><i class="fa-solid fa-envelope-open-text"></i> رسالة خاصة</h3>
-        </div>
-        <div class="tl-gift-message-card">
-            <div class="tl-gift-message-inner">
-                <span class="tl-gift-message-icon">💌</span>
-                <p class="tl-gift-message-text">${escapeHtml(message)}</p>
+    <section class="tl-gift-section tl-gift-letter-section" id="tl-gift-section-letter">
+        <div class="tl-gift-envelope" data-envelope-opened="false" id="tlGiftEnvelope">
+            <div class="tl-gift-envelope-back"></div>
+            <div class="tl-gift-envelope-flap"></div>
+            <div class="tl-gift-envelope-heart">❤</div>
+            <div class="tl-gift-envelope-text">اضغط للفتح</div>
+            <div class="tl-gift-letter">
+                <div class="tl-gift-letter-content" dir="${dir}">${escapeHtml(message)}</div>
             </div>
         </div>
     </section>`;
+}
+
+function bindEnvelope() {
+    const envelope = document.getElementById('tlGiftEnvelope');
+    if (!envelope) return;
+    let opened = envelope.dataset.envelopeOpened === 'true';
+    const openEnvelope = () => {
+        if (opened) return;
+        opened = true;
+        envelope.dataset.envelopeOpened = 'true';
+        envelope.classList.add('is-open');
+    };
+    envelope.addEventListener('click', openEnvelope);
+    cleanupFns.push(() => {
+        envelope.removeEventListener('click', openEnvelope);
+    });
 }
 
 function buildGallery() {
