@@ -1384,3 +1384,6 @@ body:has(.tl-gift-card) #lightbox img {
         font-size: 1rem;
     }
 }
+.tl-gift-letter-section {
+    transition: min-height 0.4s ease;
+}
