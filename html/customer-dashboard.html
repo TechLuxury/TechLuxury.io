@@ -204,6 +204,41 @@
                     ========================== -->
 <div id="giftFields" class="hidden tl-gift-editor">
     
+    <!-- خلفية الصفحة -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-image"></i> خلفية الصفحة</h3>
+        <p class="tl-editor-hint">أضف صورة خلفية لتعزيز الجو العام للهدية (اختياري).</p>
+        <div class="tl-upload-zone">
+            <input type="file" id="giftBgImageInput" accept="image/*" hidden>
+            <label for="giftBgImageInput" class="tl-upload-label">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>اختيار صورة الخلفية</span>
+            </label>
+        </div>
+        <div id="giftBgImageContainer" class="tl-media-list"></div>
+    </div>
+
+    <!-- الأغنية -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-music"></i> الأغنية المخصصة</h3>
+        <p class="tl-editor-hint">يمكنك رفع أغنية واحدة فقط. إذا قمت برفع أغنية أخرى، سيتم استبدالها.</p>
+        
+        <div class="tl-upload-zone" id="songUploadZone">
+            <input type="file" id="giftSongInput" accept="audio/*" hidden>
+            <label for="giftSongInput" class="tl-upload-label">
+                <i class="fa-solid fa-headphones"></i>
+                <span id="songUploadLabel">اختيار ملف صوتي</span>
+            </label>
+        </div>
+        
+        <div id="giftSongContainer" class="tl-media-list"></div>
+
+        <div class="form-group" id="songMessageGroup" style="display:none; margin-top:16px;">
+            <label for="giftSongMessage"><i class="fa-solid fa-quote-right"></i> الرسالة المرافقة للأغنية</label>
+            <input type="text" id="giftSongMessage" value="هذه الأغنية تذكرني بك" placeholder="اكتب رسالة...">
+        </div>
+    </div>
+
     <!-- الصور والرسائل -->
     <div class="tl-editor-section">
         <h3 class="section-title"><i class="fa-solid fa-images"></i> الصور والذكريات</h3>
@@ -243,25 +278,11 @@
         <div id="giftVideosContainer" class="tl-media-list"></div>
     </div>
 
-    <!-- الأغنية المخصصة -->
-    <div class="tl-editor-section">
-        <h3 class="section-title"><i class="fa-solid fa-music"></i> الأغنية المخصصة</h3>
-        <div class="tl-upload-zone">
-            <input type="file" id="giftSongInput" accept="audio/*" hidden>
-            <label for="giftSongInput" class="tl-upload-label">
-                <i class="fa-solid fa-headphones"></i>
-                <span>اختيار ملف صوتي</span>
-            </label>
-        </div>
-        <div id="giftSongContainer" class="tl-media-list"></div>
-    </div>
-
     <!-- موسيقى الخلفية -->
     <div class="tl-editor-section">
         <h3 class="section-title"><i class="fa-solid fa-volume-high"></i> موسيقى الخلفية</h3>
         <p class="tl-editor-hint">ستعمل هذه الموسيقى تلقائياً في الخلفية عند فتح الهدية.</p>
         <div class="tl-upload-zone">
-            <!-- تم الاحتفاظ بالـ ID الأصلي للتوافق -->
             <input type="file" id="editBgMusic" accept="audio/*" hidden>
             <label for="editBgMusic" class="tl-upload-label">
                 <i class="fa-solid fa-compact-disc"></i>
@@ -271,7 +292,7 @@
         <div id="giftBgMusicContainer" class="tl-media-list"></div>
     </div>
 
-    <!-- عنوان ورسالة الهدية العامة (اختياري، يمكن تركه إن كان موجوداً سابقاً) -->
+    <!-- عنوان ورسالة الهدية العامة -->
     <div class="tl-editor-section">
         <h3 class="section-title"><i class="fa-solid fa-envelope-open-text"></i> الرسالة العامة</h3>
         <div class="form-group">
@@ -282,7 +303,6 @@
         </div>
     </div>
 </div>
-
                     <!-- =========================
                          Type: Memory Book
                     ========================== -->
