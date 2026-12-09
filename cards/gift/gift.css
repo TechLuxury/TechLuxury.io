@@ -1408,8 +1408,8 @@ body:has(.tl-gift-card) #lightbox img {
     }
     .tl-gift-letter {
         /* على الهاتف نعطي هوامش أكبر قليلاً حتى لا تلمس الحواف */
-        left: 1%;
-        right: 1%;
+        left: 0%;
+        right: 0%;
         top: calc(0% - 5px);
         bottom: calc(0% - 5px);
     }
