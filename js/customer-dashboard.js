@@ -58,7 +58,6 @@ function uploadEncryptedToCloudinary(encryptedBlob, onProgress = null) {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try { 
                     const response = JSON.parse(xhr.responseText);
-                    console.log("✅ تم رفع الملف:", response.secure_url);
                     resolve(response.secure_url);
                 } catch { reject(new Error("فشل تحليل الاستجابة")); }
             } else {
@@ -184,11 +183,10 @@ const DEFAULT_MESSAGES = [
 
 let giftImagesState = [];
 let giftVideosState = [];
-let giftSongState = null; 
+let giftSongState = null;
 let giftBgMusicState = null;
-let giftBgImageState = null; 
+let giftBgImageState = null;
 
-// مدير صوتي لمحرر اللوحة
 const dashboardAudioManager = (() => {
     let currentAudio = null;
     return {
@@ -428,6 +426,263 @@ function renderGiftBgMusic() {
     container.appendChild(row);
 }
 
+// ===== مستمعي أحداث الرفع =====
+document.getElementById("giftImages")?.addEventListener("change", (e) => {
+    const files = Array.from(e.target.files);
+    files.forEach(file => {
+        try {
+            validateFile(file, "image");
+            const previewUrl = URL.createObjectURL(file);
+            const randomMsg = DEFAULT_MESSAGES[Math.floor(Math.random() * DEFAULT_MESSAGES.length)];
+            giftImagesState.push({ file, previewUrl, caption: randomMsg, existing: null });
+        } catch (err) {
+            alert(err.message);
+        }
+    });
+    renderGiftPhotos();
+    e.target.value = ""; 
+});
+
+document.getElementById("giftVideoInput")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files);
+    
+    for (const file of files) {
+        try {
+            validateFile(file, "video");
+            const duration = await getVideoDuration(file);
+            const currentTotal = giftVideosState.reduce((acc, v) => acc + (v.duration || 0), 0);
+            
+            if (currentTotal + duration > 20.05) {
+                alert(`عذراً، مدة الفيديو (${duration.toFixed(1)} ث) تتجاوز الحد المتبقي (${Math.max(0, 20 - currentTotal).toFixed(1)} ث).`);
+                continue;
+            }
+            
+            giftVideosState.push({
+                file,
+                title: file.name,
+                duration: duration,
+                existing: null,
+                previewUrl: URL.createObjectURL(file)
+            });
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+    
+    renderGiftVideos();
+    updateVideoDuration();
+    e.target.value = "";
+});
+
+document.getElementById("giftSongInput")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+        validateFile(file, "audio");
+        const msgInput = document.getElementById("giftSongMessage");
+        const currentMsg = msgInput ? msgInput.value : "هذه الأغنية تذكرني بك";
+
+        giftSongState = { 
+            file, 
+            existing: null, 
+            previewUrl: URL.createObjectURL(file),
+            message: currentMsg
+        };
+        renderGiftSong();
+    } catch (err) { alert(err.message); }
+    e.target.value = "";
+});
+
+document.getElementById("editBgMusic")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+        validateFile(file, "audio");
+        giftBgMusicState = { file, existing: null, previewUrl: URL.createObjectURL(file) };
+        renderGiftBgMusic();
+    } catch (err) { alert(err.message); }
+    e.target.value = "";
+});
+
+document.getElementById("giftBgImageInput")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+        validateFile(file, "image");
+        giftBgImageState = { file, existing: null, previewUrl: URL.createObjectURL(file) };
+        
+        const container = document.getElementById("giftBgImageContainer");
+        container.innerHTML = `
+            <div class="tl-audio-row" style="padding:10px;">
+                <img src="${giftBgImageState.previewUrl}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;">
+                <div style="flex:1;color:#fff;font-size:0.85rem;">صورة الخلفية مرفقة</div>
+                <button type="button" class="tl-btn-remove" id="btnRemoveBgImage"><i class="fa-solid fa-trash"></i></button>
+            </div>
+        `;
+        document.getElementById("btnRemoveBgImage").onclick = () => {
+            giftBgImageState = null;
+            container.innerHTML = "";
+        };
+    } catch (err) { alert(err.message); }
+    e.target.value = "";
+});
+
+// ===== تحميل البيانات من كرت موجود (تمت إضافتها الآن) =====
+function hydrateGiftMediaFromCard(card) {
+    giftImagesState = [];
+    giftVideosState = [];
+    giftSongState = null;
+    giftBgMusicState = null;
+    giftBgImageState = null;
+
+    if (card.backgroundImage && card.backgroundImage.url) {
+        giftBgImageState = { existing: card.backgroundImage, previewUrl: card.backgroundImage.url };
+        const container = document.getElementById("giftBgImageContainer");
+        if (container) {
+            container.innerHTML = `
+                <div class="tl-audio-row" style="padding:10px;">
+                    <img src="${giftBgImageState.previewUrl}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;">
+                    <div style="flex:1;color:#fff;font-size:0.85rem;">صورة الخلفية الحالية</div>
+                    <button type="button" class="tl-btn-remove" id="btnRemoveBgImageHyd"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `;
+            document.getElementById("btnRemoveBgImageHyd").onclick = () => {
+                giftBgImageState = null;
+                container.innerHTML = "";
+            };
+        }
+    }
+
+    if (Array.isArray(card.images)) {
+        card.images.forEach(img => {
+            if (typeof img === 'string') {
+                giftImagesState.push({ previewUrl: img, caption: "", existing: { url: img } });
+            } else if (img && img.url) {
+                giftImagesState.push({ previewUrl: img.url, caption: img.caption || "", existing: img });
+            }
+        });
+    }
+
+    const vids = card.videos || (card.video ? [card.video] : []);
+    vids.forEach(v => {
+        if (v && v.url) {
+            giftVideosState.push({ existing: v, title: v.title || "فيديو", duration: v.duration || 0, previewUrl: v.url });
+        }
+    });
+
+    if (Array.isArray(card.audioTracks) && card.audioTracks.length > 0) {
+        const t = card.audioTracks[0];
+        if (t && t.url) {
+            giftSongState = { existing: t, previewUrl: t.url, message: t.message || "هذه الأغنية تذكرني بك" };
+            const msgInput = document.getElementById("giftSongMessage");
+            if (msgInput) msgInput.value = giftSongState.message;
+        }
+    }
+
+    if (card.bgMusicUrl) {
+        giftBgMusicState = { existing: { url: card.bgMusicUrl }, previewUrl: card.bgMusicUrl };
+    }
+
+    renderGiftPhotos();
+    renderGiftVideos();
+    updateVideoDuration();
+    renderGiftSong();
+    renderGiftBgMusic();
+}
+
+// ===== بناء الحمولات للحفظ (تمت إضافتها الآن) =====
+async function buildGiftMediaPayloads(key) {
+    const finalImages = [];
+    for (const img of giftImagesState) {
+        if (img.existing && !img.file) {
+            finalImages.push({ ...img.existing, caption: img.caption });
+        } else if (img.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const compressed = await compressImage(img.file, 1920, 0.85);
+            const enc = await encryptFile(compressed, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalImages.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: "image/jpeg",
+                caption: img.caption
+            });
+        }
+    }
+
+    const finalVideos = [];
+    for (const vid of giftVideosState) {
+        if (vid.existing && !vid.file) {
+            finalVideos.push({ ...vid.existing, title: vid.title });
+        } else if (vid.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const enc = await encryptFile(vid.file, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalVideos.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: vid.file.type || "video/mp4",
+                title: vid.title,
+                duration: vid.duration
+            });
+        }
+    }
+
+    let finalAudioTracks = [];
+    if (giftSongState) {
+        const msgInput = document.getElementById("giftSongMessage");
+        const messageToSave = msgInput ? msgInput.value.trim() : "هذه الأغنية تذكرني بك";
+
+        if (giftSongState.existing && !giftSongState.file) {
+            finalAudioTracks.push({ ...giftSongState.existing, message: messageToSave });
+        } else if (giftSongState.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const enc = await encryptFile(giftSongState.file, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalAudioTracks.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: giftSongState.file.type || "audio/mpeg",
+                title: "أغنية",
+                message: messageToSave
+            });
+        }
+    }
+
+    let finalBgMusicUrl = null;
+    if (giftBgMusicState) {
+        if (giftBgMusicState.existing && !giftBgMusicState.file) {
+            finalBgMusicUrl = giftBgMusicState.existing.url;
+        } else if (giftBgMusicState.file) {
+            const url = await uploadToCloudinary(giftBgMusicState.file, "auto");
+            finalBgMusicUrl = url;
+        }
+    }
+
+    let finalBgImage = null;
+    if (giftBgImageState) {
+        if (giftBgImageState.existing && !giftBgImageState.file) {
+            finalBgImage = giftBgImageState.existing;
+        } else if (giftBgImageState.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const compressed = await compressImage(giftBgImageState.file, 1920, 0.8);
+            const enc = await encryptFile(compressed, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalBgImage = {
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: "image/jpeg"
+            };
+        }
+    }
+
+    return { finalImages, finalVideos, finalAudioTracks, finalBgMusicUrl, finalBgImage };
+}
+
 // ============================================================
 // 🎨 دالة عرض القوائم الاجتماعية
 // ============================================================
@@ -468,7 +723,6 @@ function renderWebsiteList() { renderSocialList("websiteList", bizWebsiteList, "
 function renderFacebookList() { renderSocialList("facebookList", bizFacebookList, "facebook.com/page", "fa-brands fa-facebook", "#1877f2"); }
 function renderLinkedinList() { renderSocialList("linkedinList", bizLinkedinList, "linkedin.com/in/...", "fa-brands fa-linkedin", "#0a66c2"); }
 
-// إصلاح الأخطاء البرمجية للأزرار (تم إكمالها هنا)
 document.getElementById("btnAddPhone")?.addEventListener("click", () => { bizPhoneList.push(""); renderPhoneList(); focusLastInput("phoneList"); });
 document.getElementById("btnAddInstagram")?.addEventListener("click", () => { bizInstagramList.push(""); renderInstagramList(); focusLastInput("instagramList"); });
 document.getElementById("btnAddWebsite")?.addEventListener("click", () => { bizWebsiteList.push(""); renderWebsiteList(); focusLastInput("websiteList"); });
