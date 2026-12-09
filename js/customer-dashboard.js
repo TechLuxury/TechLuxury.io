@@ -153,21 +153,6 @@ let currentCard = null;
 let selectedType = null;
 let eventsState = [];
 
-// ===== كرت الهدية =====
-let giftNewImages = [];
-let giftCurrentImages = [];
-let giftImagesToDelete = [];
-let giftNewVideo = null;
-
-// مصفوفة الفيديوهات ومقاطع الصوت الجديدة لـ card.videos و card.audioTracks
-// كل عنصر فيديو: { existing?: object, file?: File, title: string, mimeType?: string }
-let giftVideosState = [];
-// كل عنصر صوتي:
-// - مشفر جديد: { mode: "encrypted", file: File, coverFile?: File, title: string, artist: string, mimeType?: string }
-// - مشفر محفوظ: { mode: "encrypted_existing", data: { url, iv, encrypted: true, mimeType, title, artist, cover } }
-// - رابط مباشر غير مشفر: { mode: "url", url: string, title?: string, artist?: string }
-let giftAudioTracksState = [];
-
 // ===== بطاقة العمل =====
 let bizNewLogo = null;
 let bizCurrentLogo = "";
@@ -236,7 +221,7 @@ function validateFile(file, type) {
     }
 
     if (file.size > config.maxSize) {
-        const maxMB = (config.maxSize / 1024 / 1024).toFixed(0);
+        const maxMB = (file.size / 1024 / 1024).toFixed(0);
         const curMB = (file.size / 1024 / 1024).toFixed(2);
         throw new Error(`الملف كبير جداً (${curMB} MB) — الحد ${maxMB} MB`);
     }
@@ -260,1029 +245,378 @@ function validateFile(file, type) {
     return true;
 }
 
-// ============================================================
-// 🎬 إدارة الفيديوهات والمقاطع الصوتية المتعددة في كرت الهدية
-// ============================================================
-function ensureGiftMediaContainers() {
-    const giftFields = document.getElementById("giftFields");
-    if (!giftFields) return;
+// --- المتغيرات الجديدة لقسم الهدية ---
+const DEFAULT_MESSAGES = [
+    "كل لحظة معك تصبح ذكرى جميلة.",
+    "أنت تجعل الأيام العادية تبدو مميزة.",
+    "بعض الذكريات تستحق أن تدوم للأبد.",
+    "جزء صغير من قلبي يبقى معك دائماً.",
+    "كل صورة تحكي قصة، وهذه الصورة تذكرني بك.",
+    "أجمل اللحظات هي تلك التي نشاركها.",
+    "مهما أخذتنا الحياة، تبقى هذه الذكريات معي."
+];
 
-    if (!document.getElementById("giftVideosManager")) {
-        const vidSection = document.createElement("div");
-        vidSection.id = "giftVideosManager";
-        vidSection.style.cssText = "margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);";
-        vidSection.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-                <strong><i class="fa-solid fa-film"></i> فيديوهات مشفّرة متعددة (card.videos)</strong>
-                <button type="button" id="btnAddGiftVideoSlot" class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;">
-                    <i class="fa-solid fa-plus"></i> إضافة فيديو
-                </button>
-            </div>
-            <div id="giftVideosList" style="display:flex;flex-direction:column;gap:10px;"></div>
-        `;
-        giftFields.appendChild(vidSection);
+let giftImagesState = []; // { file, previewUrl, caption, existing }
+let giftVideosState = []; // { file, title, duration, existing, previewUrl }
+let giftSongState = null; // { file, title, existing, previewUrl }
+let giftBgMusicState = null; // { file, existing, previewUrl }
 
-        document.getElementById("btnAddGiftVideoSlot").addEventListener("click", () => {
-            giftVideosState.push({
-                file: null,
-                title: "",
-                mimeType: "video/mp4"
-            });
-            renderGiftVideosList();
-        });
-    }
-
-    if (!document.getElementById("giftAudioTracksManager")) {
-        const audioSection = document.createElement("div");
-        audioSection.id = "giftAudioTracksManager";
-        audioSection.style.cssText = "margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);";
-        audioSection.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-                <strong><i class="fa-solid fa-music"></i> مقاطع صوتية مشفّرة أو روابط مباشرة (card.audioTracks)</strong>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" id="btnAddEncryptedAudioTrack" class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;">
-                        <i class="fa-solid fa-lock"></i> مقطع مشفّر
-                    </button>
-                    <button type="button" id="btnAddUrlAudioTrack" class="btn-secondary" style="padding:6px 12px;font-size:0.85rem;">
-                        <i class="fa-solid fa-link"></i> رابط مباشر
-                    </button>
-                </div>
-            </div>
-            <div id="giftAudioTracksList" style="display:flex;flex-direction:column;gap:10px;"></div>
-        `;
-        giftFields.appendChild(audioSection);
-
-        document.getElementById("btnAddEncryptedAudioTrack").addEventListener("click", () => {
-            giftAudioTracksState.push({
-                mode: "encrypted",
-                file: null,
-                coverFile: null,
-                title: "",
-                artist: "",
-                mimeType: "audio/mpeg"
-            });
-            renderGiftAudioTracksList();
-        });
-
-        document.getElementById("btnAddUrlAudioTrack").addEventListener("click", () => {
-            giftAudioTracksState.push({
-                mode: "url",
-                url: "",
-                title: "",
-                artist: ""
-            });
-            renderGiftAudioTracksList();
-        });
-    }
-}
-
-function renderGiftVideosList() {
-    ensureGiftMediaContainers();
-    const list = document.getElementById("giftVideosList");
-    if (!list) return;
-    list.innerHTML = "";
-
-    if (giftVideosState.length === 0) {
-        list.innerHTML = `<p style="color:#94a3b8;font-size:0.85rem;margin:0;">لا توجد فيديوهات إضافية مضافة بعد.</p>`;
-        return;
-    }
-
-    giftVideosState.forEach((item, idx) => {
-        const cardRow = document.createElement("div");
-        cardRow.style.cssText = "padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:8px;";
-
-        const statusText = item.existing
-            ? `فيديو محفوظ مشفّر (${escapeHtml(item.existing.mimeType || "video/mp4")})`
-            : item.file
-                ? `ملف جاهز للتشفير: ${escapeHtml(item.file.name)}`
-                : "اختر ملف فيديو لتشفيره ورفعه";
-
-        cardRow.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span style="font-size:0.85rem;color:#cbd5e1;">${statusText}</span>
-                <button type="button" class="btn-remove-vid" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:8px;padding:4px 10px;cursor:pointer;">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </div>
-            <input type="text" class="vid-title-input" placeholder="عنوان الفيديو" value="${escapeHtml(item.title || "")}" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
-            ${!item.existing ? `<input type="file" class="vid-file-input" accept="video/*">` : ""}
-        `;
-
-        cardRow.querySelector(".vid-title-input").addEventListener("input", (e) => {
-            giftVideosState[idx].title = e.target.value;
-            if (giftVideosState[idx].existing) {
-                giftVideosState[idx].existing.title = e.target.value;
+// مدير صوتي لمحرر اللوحة لمنع تداخل الأصوات
+const dashboardAudioManager = (() => {
+    let currentAudio = null;
+    return {
+        play(audioEl) {
+            if (currentAudio && currentAudio !== audioEl) {
+                currentAudio.pause();
             }
-        });
-
-        const fileInput = cardRow.querySelector(".vid-file-input");
-        if (fileInput) {
-            fileInput.addEventListener("change", (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                try {
-                    validateFile(f, "video");
-                    giftVideosState[idx].file = f;
-                    giftVideosState[idx].mimeType = f.type || "video/mp4";
-                    if (!giftVideosState[idx].title) {
-                        giftVideosState[idx].title = f.name.replace(/\.[^.]+$/, "");
-                    }
-                    renderGiftVideosList();
-                } catch (err) {
-                    alert(err.message);
-                    e.target.value = "";
-                }
-            });
+            currentAudio = audioEl;
         }
+    };
+})();
 
-        cardRow.querySelector(".btn-remove-vid").addEventListener("click", () => {
-            giftVideosState.splice(idx, 1);
-            renderGiftVideosList();
-        });
-
-        list.appendChild(cardRow);
+// دالة استخراج مدة الفيديو
+function getVideoDuration(file) {
+    return new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            URL.revokeObjectURL(video.src);
+            resolve(video.duration);
+        };
+        video.onerror = () => {
+            URL.revokeObjectURL(video.src);
+            resolve(0);
+        };
+        video.src = URL.createObjectURL(file);
     });
 }
 
-function renderGiftAudioTracksList() {
-    ensureGiftMediaContainers();
-    const list = document.getElementById("giftAudioTracksList");
-    if (!list) return;
-    list.innerHTML = "";
-
-    if (giftAudioTracksState.length === 0) {
-        list.innerHTML = `<p style="color:#94a3b8;font-size:0.85rem;margin:0;">لا توجد مقاطع صوتية مضافة بعد.</p>`;
-        return;
+// دالة تحديث عداد الفيديو
+function updateVideoDuration() {
+    let total = 0;
+    giftVideosState.forEach(v => total += (v.duration || 0));
+    
+    const usedEl = document.getElementById("vidUsed");
+    const remEl = document.getElementById("vidRemaining");
+    const progEl = document.getElementById("vidProgress");
+    
+    if (usedEl && remEl && progEl) {
+        usedEl.textContent = total.toFixed(1);
+        const remaining = Math.max(0, 20 - total);
+        remEl.textContent = remaining.toFixed(1);
+        const pct = Math.min(100, (total / 20) * 100);
+        progEl.style.width = pct + "%";
+        if (total > 20) progEl.classList.add("bg-danger");
+        else progEl.classList.remove("bg-danger");
     }
-
-    giftAudioTracksState.forEach((track, idx) => {
-        const row = document.createElement("div");
-        row.style.cssText = "padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.25);display:flex;flex-direction:column;gap:8px;";
-
-        const isEncryptedMode = track.mode === "encrypted" || track.mode === "encrypted_existing";
-        const labelText = isEncryptedMode
-            ? (track.mode === "encrypted_existing"
-                ? `مقطع مشفّر محفوظ: ${escapeHtml(track.data?.title || "بدون عنوان")}`
-                : (track.file ? `مقطع مشفّر جاهز: ${escapeHtml(track.file.name)}` : "مقطع صوتي مشفّر"))
-            : "مقطع صوتي عبر رابط مباشر";
-
-        row.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span style="font-size:0.85rem;color:#cbd5e1;">${labelText}</span>
-                <button type="button" class="btn-remove-track" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:8px;padding:4px 10px;cursor:pointer;">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <input type="text" class="track-title" placeholder="اسم الأغنية" value="${escapeHtml(track.mode === "encrypted_existing" ? (track.data?.title || "") : (track.title || ""))}" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
-                <input type="text" class="track-artist" placeholder="الفنان (اختياري)" value="${escapeHtml(track.mode === "encrypted_existing" ? (track.data?.artist || "") : (track.artist || ""))}" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
-            </div>
-            ${track.mode === "url" ? `
-                <input type="url" class="track-url" placeholder="https://example.com/song.mp3" value="${escapeHtml(track.url || "")}" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
-            ` : ""}
-            ${track.mode === "encrypted" ? `
-                <label style="font-size:0.8rem;color:#94a3b8;">ملف الصوت (لتشفيره):</label>
-                <input type="file" class="track-file" accept="audio/*">
-                <label style="font-size:0.8rem;color:#94a3b8;">غلاف المقطع (اختياري — يتم تشفيره):</label>
-                <input type="file" class="track-cover" accept="image/*">
-            ` : ""}
-        `;
-
-        row.querySelector(".track-title").addEventListener("input", (e) => {
-            if (track.mode === "encrypted_existing") track.data.title = e.target.value;
-            else track.title = e.target.value;
-        });
-
-        row.querySelector(".track-artist").addEventListener("input", (e) => {
-            if (track.mode === "encrypted_existing") track.data.artist = e.target.value;
-            else track.artist = e.target.value;
-        });
-
-        const urlInput = row.querySelector(".track-url");
-        if (urlInput) {
-            urlInput.addEventListener("input", (e) => {
-                track.url = e.target.value.trim();
-            });
-        }
-
-        const audioFileInput = row.querySelector(".track-file");
-        if (audioFileInput) {
-            audioFileInput.addEventListener("change", (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                try {
-                    validateFile(f, "audio");
-                    track.file = f;
-                    track.mimeType = f.type || "audio/mpeg";
-                    if (!track.title) track.title = f.name.replace(/\.[^.]+$/, "");
-                    renderGiftAudioTracksList();
-                } catch (err) {
-                    alert(err.message);
-                    e.target.value = "";
-                }
-            });
-        }
-
-        const coverFileInput = row.querySelector(".track-cover");
-        if (coverFileInput) {
-            coverFileInput.addEventListener("change", (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                try {
-                    validateFile(f, "image");
-                    track.coverFile = f;
-                } catch (err) {
-                    alert(err.message);
-                    e.target.value = "";
-                }
-            });
-        }
-
-        row.querySelector(".btn-remove-track").addEventListener("click", () => {
-            giftAudioTracksState.splice(idx, 1);
-            renderGiftAudioTracksList();
-        });
-
-        list.appendChild(row);
-    });
+    return total;
 }
 
-function hydrateGiftMediaFromCard(card) {
-    giftVideosState = [];
-    giftAudioTracksState = [];
-
-    if (Array.isArray(card.videos) && card.videos.length > 0) {
-        card.videos.forEach((v, i) => {
-            if (v && typeof v === "object" && v.url) {
-                giftVideosState.push({
-                    existing: { ...v },
-                    title: v.title || `فيديو ${i + 1}`,
-                    mimeType: v.mimeType || "video/mp4"
-                });
-            }
-        });
-    } else if (card.video && typeof card.video === "object" && card.video.url) {
-        giftVideosState.push({
-            existing: { ...card.video },
-            title: card.video.title || "فيديو 1",
-            mimeType: card.video.mimeType || "video/mp4"
-        });
-    }
-
-    if (Array.isArray(card.audioTracks) && card.audioTracks.length > 0) {
-        card.audioTracks.forEach((t, i) => {
-            if (typeof t === "string" && t.trim()) {
-                giftAudioTracksState.push({
-                    mode: "url",
-                    url: t.trim(),
-                    title: `مقطع ${i + 1}`,
-                    artist: ""
-                });
-            } else if (t && typeof t === "object") {
-                if (t.encrypted && t.url && t.iv) {
-                    giftAudioTracksState.push({
-                        mode: "encrypted_existing",
-                        data: { ...t }
-                    });
-                } else if (t.url) {
-                    giftAudioTracksState.push({
-                        mode: "url",
-                        url: t.url,
-                        title: t.title || `مقطع ${i + 1}`,
-                        artist: t.artist || ""
-                    });
-                }
-            }
-        });
-    }
-
-    renderGiftVideosList();
-    renderGiftAudioTracksList();
-}
-
-async function buildGiftMediaPayloads(key) {
-    const finalVideos = [];
-    for (let i = 0; i < giftVideosState.length; i++) {
-        const item = giftVideosState[i];
-        if (item.existing && item.existing.url && item.existing.iv) {
-            finalVideos.push({
-                url: item.existing.url,
-                iv: item.existing.iv,
-                encrypted: true,
-                mimeType: item.existing.mimeType || item.mimeType || "video/mp4",
-                title: (item.title || item.existing.title || `فيديو ${i + 1}`).trim()
-            });
-        } else if (item.file) {
-            if (!key) {
-                throw new Error("يجب تفعيل التشفير أو إدخال إجابة الأمان لتشفير الفيديوهات");
-            }
-            const encResult = await encryptFile(item.file, key);
-            const url = await uploadEncryptedToCloudinary(encResult.encryptedBlob);
-            finalVideos.push({
-                url,
-                iv: bytesToBase64Url(encResult.iv),
-                encrypted: true,
-                mimeType: item.file.type || item.mimeType || "video/mp4",
-                title: (item.title || item.file.name.replace(/\.[^.]+$/, "") || `فيديو ${i + 1}`).trim()
-            });
-        }
-    }
-
-    const finalAudioTracks = [];
-    for (let i = 0; i < giftAudioTracksState.length; i++) {
-        const track = giftAudioTracksState[i];
-        if (track.mode === "encrypted_existing" && track.data) {
-            const trackObj = {
-                url: track.data.url,
-                iv: track.data.iv,
-                encrypted: true,
-                mimeType: track.data.mimeType || "audio/mpeg",
-                title: (track.data.title || `مقطع ${i + 1}`).trim()
-            };
-            if (track.data.artist && track.data.artist.trim()) {
-                trackObj.artist = track.data.artist.trim();
-            }
-            if (track.data.cover) {
-                trackObj.cover = track.data.cover;
-            }
-            finalAudioTracks.push(trackObj);
-        } else if (track.mode === "encrypted" && track.file) {
-            if (!key) {
-                throw new Error("يجب تفعيل التشفير أو إدخال إجابة الأمان لتشفير المقاطع الصوتية");
-            }
-            const encAudio = await encryptFile(track.file, key);
-            const audioUrl = await uploadEncryptedToCloudinary(encAudio.encryptedBlob);
-
-            const trackObj = {
-                url: audioUrl,
-                iv: bytesToBase64Url(encAudio.iv),
-                encrypted: true,
-                mimeType: track.file.type || track.mimeType || "audio/mpeg",
-                title: (track.title || track.file.name.replace(/\.[^.]+$/, "") || `مقطع ${i + 1}`).trim()
-            };
-
-            if (track.artist && track.artist.trim()) {
-                trackObj.artist = track.artist.trim();
-            }
-
-            if (track.coverFile) {
-                const compressedCover = await compressImage(track.coverFile, 1024, 0.85);
-                const encCover = await encryptFile(compressedCover, key);
-                const coverUrl = await uploadEncryptedToCloudinary(encCover.encryptedBlob);
-                trackObj.cover = {
-                    url: coverUrl,
-                    iv: bytesToBase64Url(encCover.iv),
-                    encrypted: true,
-                    mimeType: compressedCover.type || "image/jpeg"
-                };
-            }
-
-            finalAudioTracks.push(trackObj);
-        } else if (track.mode === "url" && track.url && track.url.trim()) {
-            const hasMeta = (track.title && track.title.trim()) || (track.artist && track.artist.trim());
-            if (hasMeta) {
-                const urlTrack = { url: track.url.trim() };
-                if (track.title && track.title.trim()) urlTrack.title = track.title.trim();
-                if (track.artist && track.artist.trim()) urlTrack.artist = track.artist.trim();
-                finalAudioTracks.push(urlTrack);
-            } else {
-                finalAudioTracks.push(track.url.trim());
-            }
-        }
-    }
-
-    return { finalVideos, finalAudioTracks };
-}
-
-// ============================================================
-// 🎨 دالة عرض القوائم الاجتماعية
-// ============================================================
-function renderSocialList(containerId, list, placeholder, iconClass, color) {
-    const container = document.getElementById(containerId);
+// رندر الصور
+function renderGiftPhotos() {
+    const container = document.getElementById("giftPhotosContainer");
     if (!container) return;
     container.innerHTML = "";
 
-    list.forEach((value, index) => {
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex;gap:8px;margin-bottom:8px;align-items:center;";
-        row.innerHTML = `
-            <i class="${iconClass}" style="color:${color};font-size:1.1rem;min-width:24px;text-align:center;"></i>
-            <input type="text"
-                value="${escapeHtml(value)}"
-                placeholder="${placeholder}"
-                style="flex:1;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.3);color:#fff;">
-            <button type="button"
-                style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#f87171;border-radius:8px;padding:8px 12px;cursor:pointer;">
-                <i class="fa-solid fa-trash"></i>
-            </button>
+    giftImagesState.forEach((img, index) => {
+        const card = document.createElement("div");
+        card.className = "tl-media-card";
+        card.innerHTML = `
+            <img src="${img.previewUrl}" alt="صورة">
+            <div class="tl-media-content">
+                <textarea placeholder="رسالة الصورة...">${escapeHtml(img.caption || "")}</textarea>
+                <button type="button" class="tl-btn-remove"><i class="fa-solid fa-trash"></i> حذف</button>
+            </div>
         `;
-
-        const input = row.querySelector("input");
-        const removeBtn = row.querySelector("button");
-
-        input.addEventListener("input", (e) => { list[index] = e.target.value; });
-
-        removeBtn.addEventListener("click", () => {
-            list.splice(index, 1);
-            renderSocialList(containerId, list, placeholder, iconClass, color);
+        
+        card.querySelector("textarea").addEventListener("input", (e) => {
+            giftImagesState[index].caption = e.target.value;
         });
+        
+        card.querySelector(".tl-btn-remove").addEventListener("click", () => {
+            giftImagesState.splice(index, 1);
+            renderGiftPhotos();
+        });
+        
+        container.appendChild(card);
+    });
+}
 
+// رندر الفيديوهات
+function renderGiftVideos() {
+    const container = document.getElementById("giftVideosContainer");
+    if (!container) return;
+    container.innerHTML = "";
+
+    giftVideosState.forEach((vid, index) => {
+        const row = document.createElement("div");
+        row.className = "tl-audio-row";
+        row.innerHTML = `
+            <div style="flex:1; font-size:0.85rem; color:#fff;">${escapeHtml(vid.title || "فيديو")} (${(vid.duration || 0).toFixed(1)} ث)</div>
+            <button type="button" class="tl-btn-remove"><i class="fa-solid fa-trash"></i></button>
+        `;
+        
+        row.querySelector(".tl-btn-remove").addEventListener("click", () => {
+            giftVideosState.splice(index, 1);
+            renderGiftVideos();
+            updateVideoDuration();
+        });
+        
         container.appendChild(row);
     });
 }
 
-function renderInstagramList() {
-    renderSocialList("instagramList", bizInstagramList, "@username", "fa-brands fa-instagram", "#e1306c");
-}
-function renderPhoneList() {
-    renderSocialList("phoneList", bizPhoneList, "+962 7XXXXXXXX", "fa-solid fa-phone", "#22c55e");
-}
-function renderWhatsappList() {
-    renderSocialList("whatsappList", bizWhatsappList, "+962 7XXXXXXXX", "fa-brands fa-whatsapp", "#25D366");
-}
-function renderWebsiteList() {
-    renderSocialList("websiteList", bizWebsiteList, "https://example.com", "fa-solid fa-globe", "#3b82f6");
-}
-function renderFacebookList() {
-    renderSocialList("facebookList", bizFacebookList, "facebook.com/page", "fa-brands fa-facebook", "#1877f2");
-}
-function renderLinkedinList() {
-    renderSocialList("linkedinList", bizLinkedinList, "linkedin.com/in/...", "fa-brands fa-linkedin", "#0a66c2");
-}
-
-document.getElementById("btnAddPhone")?.addEventListener("click", () => {
-    bizPhoneList.push("");
-    renderPhoneList();
-    focusLastInput("phoneList");
-});
-document.getElementById("btnAddInstagram")?.addEventListener("click", () => {
-    bizInstagramList.push("");
-    renderInstagramList();
-    focusLastInput("instagramList");
-});
-document.getElementById("btnAddWebsite")?.addEventListener("click", () => {
-    bizWebsiteList.push("");
-    renderWebsiteList();
-    focusLastInput("websiteList");
-});
-document.getElementById("btnAddWhatsapp")?.addEventListener("click", () => {
-    bizWhatsappList.push("");
-    renderWhatsappList();
-    focusLastInput("whatsappList");
-});
-document.getElementById("btnAddFacebook")?.addEventListener("click", () => {
-    bizFacebookList.push("");
-    renderFacebookList();
-    focusLastInput("facebookList");
-});
-document.getElementById("btnAddLinkedin")?.addEventListener("click", () => {
-    bizLinkedinList.push("");
-    renderLinkedinList();
-    focusLastInput("linkedinList");
-});
-
-// ============================================================
-// 🔐 Modal فك التشفير
-// ============================================================
-function showUnlockModal(cardId, card, onSuccess) {
-    const modal = document.getElementById("unlockModal");
-    const questionText = document.getElementById("unlockQuestionText");
-    const input = document.getElementById("unlockAnswerInput");
-    const errorMsg = document.getElementById("unlockError");
-    const btn = document.getElementById("btnUnlockConfirm");
-    const btnClose = document.getElementById("btnCloseUnlockModal");
-
-    questionText.textContent = card.securityQuestion || "غير محدد";
-    input.value = "";
-    errorMsg.style.display = "none";
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-unlock"></i> فتح الكرت';
-
-    modal.classList.add("active");
-
-    const handleConfirm = async () => {
-        const answer = input.value.trim();
-        if (!answer) {
-            errorMsg.textContent = "الرجاء إدخال الإجابة";
-            errorMsg.style.display = "block";
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحقق...';
-
-        try {
-            const salt = base64UrlToBytes(card.salt);
-            const key = await deriveFinalKey(answer, null, salt);
-
-            let testPassed = false;
-
-            if (card.message && typeof card.message === "object" && card.message.ciphertext) {
-                try { await decryptText(card.message.ciphertext, card.message.iv, key); testPassed = true; } catch (e) {}
-            }
-
-            if (!testPassed && card.images && card.images.length > 0 && typeof card.images[0] === "object") {
-                try {
-                    const imgData = card.images[0];
-                    const res = await fetch(imgData.url);
-                    const blob = await res.blob();
-                    await decryptFile(blob, base64UrlToBytes(imgData.iv), key);
-                    testPassed = true;
-                } catch (e) {}
-            }
-
-            if (!testPassed && card.events && card.events.length > 0 && card.events[0].message && typeof card.events[0].message === "object") {
-                try {
-                    await decryptText(card.events[0].message.ciphertext, card.events[0].message.iv, key);
-                    testPassed = true;
-                } catch (e) {}
-            }
-
-            if (!testPassed && (!card.message || typeof card.message === "string")) {
-                testPassed = true;
-            }
-
-            if (testPassed) {
-                currentEncryptionKey = key;
-                sessionStorage.setItem(`enc_key_${cardId}`, "cached");
-                modal.classList.remove("active");
-                onSuccess(key);
-            } else {
-                errorMsg.textContent = "❌ الإجابة غير صحيحة";
-                errorMsg.style.display = "block";
-                input.value = "";
-                input.focus();
-            }
-        } catch (err) {
-            console.error(err);
-            errorMsg.textContent = "❌ الإجابة غير صحيحة";
-            errorMsg.style.display = "block";
-            input.value = "";
-            input.focus();
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-unlock"></i> فتح الكرت';
-        }
-    };
-
-    btn.onclick = handleConfirm;
-    btnClose.onclick = () => modal.classList.remove("active");
-    input.onkeypress = (e) => { if (e.key === "Enter") handleConfirm(); };
-    setTimeout(() => input.focus(), 100);
-}
-
-// ============================================================
-// 🔐 التحقق من تسجيل الدخول
-// ============================================================
-onAuthStateChanged(auth, async (user) => {
-    if (!user) { window.location.href = "login.html"; return; }
-    currentUser = user;
-
-    try {
-        const userSnap = await getDoc(doc(db, "users", user.uid));
-        const userNameEl = document.getElementById("userName");
-        if (userSnap.exists()) {
-            const userData = userSnap.data();
-            const displayName = userData.name || user.email.split("@")[0];
-            if (userNameEl) userNameEl.textContent = displayName;
-        } else {
-            if (userNameEl) userNameEl.textContent = user.email.split("@")[0];
-        }
-    } catch (error) {
-        console.error("خطأ:", error);
-        const userNameEl = document.getElementById("userName");
-        if (userNameEl) userNameEl.textContent = user.email.split("@")[0];
-    }
-
-    await loadUserCards(user.uid);
-});
-
-document.getElementById("btnLogout")?.addEventListener("click", async () => {
-    sessionStorage.clear();
-    await signOut(auth);
-    window.location.href = "login.html";
-});
-
-// ============================================================
-// 🔗 ربط الكرت
-// ============================================================
-document.getElementById("btnClaimCard")?.addEventListener("click", async (e) => {
-    e.preventDefault();
-    const btn = e.currentTarget;
-    const cardIdInput = document.getElementById("cardIdInput");
-    const cardId = cardIdInput.value.trim().toUpperCase();
-
-    if (!cardId) { alert("الرجاء إدخال رمز الكرت"); return; }
-    if (!currentUser) { alert("يجب تسجيل الدخول أولاً"); return; }
-
-    btn.disabled = true;
-    btn.innerText = "جاري الربط...";
-
-    try {
-        const cardRef = doc(db, "cards", cardId);
-        const cardSnap = await getDoc(cardRef);
-        if (!cardSnap.exists()) { alert("❌ هذا الكرت غير موجود"); return; }
-
-        const data = cardSnap.data();
-        if (data.ownerId && data.ownerId !== currentUser.uid) {
-            alert("❌ هذا الكرت مربوط بحساب آخر"); return;
-        }
-        if (data.ownerId === currentUser.uid) {
-            alert("⚠️ هذا الكرت مربوط بحسابك بالفعل"); return;
-        }
-
-        await updateDoc(cardRef, {
-            ownerId: currentUser.uid,
-            ownerEmail: currentUser.email,
-            claimedAt: serverTimestamp(),
-            type: data.type || null,
-            updatedAt: serverTimestamp()
-        });
-
-        alert("✅ تم ربط الكرت بنجاح!");
-        cardIdInput.value = "";
-        await loadUserCards(currentUser.uid);
-        openEditModal(cardId, { ...data, ownerId: currentUser.uid });
-    } catch (error) {
-        console.error(error);
-        alert("حدث خطأ: " + error.message);
-    } finally {
-        btn.disabled = false;
-        btn.innerText = "ربط الكرت";
-    }
-});
-
-// ============================================================
-// 📋 تحميل الكروت
-// ============================================================
-async function loadUserCards(uid) {
-    const myCardsList = document.getElementById("myCardsList");
-    if (!myCardsList) return;
-    myCardsList.innerHTML = "<p style='color:#94a3b8;'>جاري التحميل...</p>";
-
-    try {
-        const q = query(
-            collection(db, "cards"), 
-            where("ownerId", "==", uid),
-            limit(50)
-        );
-        const snapshot = await getDocs(q);
-
-        if (snapshot.empty) {
-            myCardsList.innerHTML = "<p style='color:#94a3b8;'>لا توجد منتجات مربوطة بحسابك بعد.</p>";
-            return;
-        }
-
-        myCardsList.innerHTML = "";
-        snapshot.forEach((docSnap) => {
-            const card = docSnap.data();
-            const cardId = docSnap.id;
-            const type = CARD_TYPES.find(t => t.id === card.type);
-
-            const badge = type
-                ? `<div class="card-type-badge"><i class="fa-solid ${type.icon}"></i> ${type.label}</div>`
-                : `<div class="card-type-badge" style="color:#f87171;border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.1);">
-                    <i class="fa-solid fa-exclamation-triangle"></i> لم يتم تحديد النوع
-                   </div>`;
-
-            const lockIcon = card.salt 
-                ? `<i class="fa-solid fa-lock" style="color:#22c55e;font-size:0.85rem;" title="محمي"></i>` 
-                : `<i class="fa-solid fa-lock-open" style="color:#f59e0b;font-size:0.85rem;" title="عام"></i>`;
-
-            const cardEl = document.createElement("div");
-            cardEl.className = "my-card";
-            cardEl.innerHTML = `
-                ${badge}
-                <div>
-                    <h3>${escapeHtml(card.title) || "بدون عنوان"}</h3>
-                    <p>رمز الكرت: <strong>${cardId}</strong> ${lockIcon}</p>
-                </div>
-                <button class="btn-edit-memory" data-id="${cardId}">
-                    <i class="fa-solid fa-pen"></i> ${type ? "تعديل الكرت" : "اختر النوع الآن"}
-                </button>
-            `;
-
-            cardEl.querySelector(".btn-edit-memory").addEventListener("click", () => {
-                requestEditWithPassword(cardId, card);
-            });
-            myCardsList.appendChild(cardEl);
-        });
-    } catch (error) {
-        console.error(error);
-        myCardsList.innerHTML = "<p style='color:#f87171;'>فشل تحميل المنتجات</p>";
-    }
-}
-
-// ============================================================
-// 🔐 طلب الإجابة قبل التعديل
-// ============================================================
-async function requestEditWithPassword(cardId, card) {
-    if (!card.salt || !card.protected) {
-        currentEncryptionKey = null;
-        openEditModal(cardId, card);
-        return;
-    }
-
-    if (currentEncryptionKey && sessionStorage.getItem(`enc_key_${cardId}`)) {
-        openEditModal(cardId, card);
-        return;
-    }
-
-    showUnlockModal(cardId, card, () => {
-        openEditModal(cardId, card);
-    });
-}
-
-// ============================================================
-// 🖼️ عرض أنواع الكروت
-// ============================================================
-function renderTypeSelector() {
-    const typeSelector = document.getElementById("typeSelector");
-    if (!typeSelector) return;
-
-    typeSelector.innerHTML = "";
-
-    CARD_TYPES.forEach(t => {
-        const option = document.createElement("div");
-        option.className = "type-option";
-        option.dataset.typeId = t.id;
-
-        const badgeHtml = t.protected
-            ? `<div class="type-badge protected">🔒 محمي</div>`
-            : `<div class="type-badge public">🌐 عام</div>`;
-
-        option.innerHTML = `
-            ${badgeHtml}
-            <i class="fa-solid ${t.icon}"></i>
-            <span>${t.label}</span>
-            <small>${t.desc}</small>
-        `;
-
-        option.addEventListener("click", () => {
-            document.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected"));
-            option.classList.add("selected");
-            selectedType = t;
-            const btnConfirmType = document.getElementById("btnConfirmType");
-            if (btnConfirmType) btnConfirmType.disabled = false;
-        });
-
-        typeSelector.appendChild(option);
-    });
-}
-
-// ============================================================
-// 📝 فتح نافذة التعديل
-// ============================================================
-async function openEditModal(cardId, card) {
-    currentCard = { ...card, id: cardId };
-
-    const editCardIdEl = document.getElementById("editCardId");
-    const stepTypeSelect = document.getElementById("stepTypeSelect");
-    const stepCardFields = document.getElementById("stepCardFields");
-    const modalTitle = document.getElementById("modalTitle");
-    const editModal = document.getElementById("editModal");
-
-    if (editCardIdEl) editCardIdEl.value = cardId;
-
-    resetFormState();
-
-    const existingType = card.type ? CARD_TYPES.find(t => t.id === card.type) : null;
-
-    if (existingType) {
-        selectedType = existingType;
-        hide(stepTypeSelect);
-        show(stepCardFields);
-        await showCardFields(card);
-    } else {
-        selectedType = null;
-        renderTypeSelector();
-        const btnConfirmType = document.getElementById("btnConfirmType");
-        if (btnConfirmType) btnConfirmType.disabled = true;
-        show(stepTypeSelect);
-        hide(stepCardFields);
-        if (modalTitle) {
-            modalTitle.innerHTML = `<i class="fa-solid fa-list"></i> اختر نوع الكرت`;
-        }
-    }
-
-    editModal.classList.add("active");
-}
-
-// ============================================================
-// 🔄 إعادة تعيين الحالة
-// ============================================================
-function resetFormState() {
-    giftNewImages = [];
-    giftCurrentImages = [];
-    giftImagesToDelete = [];
-    giftNewVideo = null;
-    giftVideosState = [];
-    giftAudioTracksState = [];
-
-    bizNewLogo = null;
-    bizCurrentLogo = "";
-    bizInstagramList = [];
-    bizPhoneList = [];
-    bizWebsiteList = [];
-    bizWhatsappList = [];
-    bizFacebookList = [];
-    bizLinkedinList = [];
-
-    newBgMusicFile = null;
-    petNewPhoto = null;
-    petCurrentPhoto = "";
-    eventsState = [];
-
-    const ids = [
-        "restName", "restDesc", "restPhone",
-        "giftTitle", "giftMessage", "bookTitle",
-        "bizName", "bizJobTitle", "bizCompany", "bizBio", "bizServices",
-        "bizEmail", "bizAddress", "bizGoogleReview",
-        "petName", "petType", "petBreed", "petAge", "petWeight",
-        "petColor", "petNotes", "petVaccinations",
-        "petOwnerName", "petOwnerPhone", "petAddress",
-        "securityQuestionInput", "securityAnswerInput", "securityAnswerConfirm"
-    ];
-    ids.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = "";
-    });
-
-    const fileIds = ["restLogo", "giftImages", "giftVideo", "bizLogo", "editBgMusic", "petPhoto"];
-    fileIds.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = "";
-    });
-
-    const statusIds = ["restLogoStatus", "giftImagesStatus", "giftVideoStatus", "bizLogoStatus", "bgMusicStatus", "petPhotoStatus"];
-    statusIds.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = "";
-    });
-
-    const restLogoContainerEl = document.getElementById("restLogoContainer");
-    if (restLogoContainerEl) restLogoContainerEl.innerHTML = "";
+// رندر الأغنية
+function renderGiftSong() {
+    const container = document.getElementById("giftSongContainer");
+    if (!container) return;
+    container.innerHTML = "";
     
-    const giftCurrentImagesEl = document.getElementById("giftCurrentImages");
-    if (giftCurrentImagesEl) giftCurrentImagesEl.innerHTML = "";
+    if (!giftSongState) return;
 
-    const giftImagesCountEl = document.getElementById("giftImagesCount");
-    if (giftImagesCountEl) giftImagesCountEl.textContent = "0";
-
-    const bizLogoContainerEl = document.getElementById("bizLogoContainer");
-    if (bizLogoContainerEl) bizLogoContainerEl.innerHTML = "";
-
-    const petPhotoContainerEl = document.getElementById("petPhotoContainer");
-    if (petPhotoContainerEl) petPhotoContainerEl.innerHTML = "";
-
-    const eventsListEl = document.getElementById("eventsList");
-    if (eventsListEl) eventsListEl.innerHTML = "";
-
-    ["instagramList", "phoneList", "websiteList", "whatsappList", "facebookList", "linkedinList"]
-        .forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.innerHTML = "";
-        });
-
-    renderGiftVideosList();
-    renderGiftAudioTracksList();
+    const row = document.createElement("div");
+    row.className = "tl-audio-row";
+    row.innerHTML = `
+        <audio controls src="${giftSongState.previewUrl}"></audio>
+        <button type="button" class="tl-btn-remove"><i class="fa-solid fa-trash"></i></button>
+    `;
+    
+    const audio = row.querySelector("audio");
+    audio.addEventListener("play", () => dashboardAudioManager.play(audio));
+    
+    row.querySelector(".tl-btn-remove").addEventListener("click", () => {
+        giftSongState = null;
+        renderGiftSong();
+    });
+    
+    container.appendChild(row);
 }
 
-// ============================================================
-// ✅ تأكيد النوع
-// ============================================================
-document.getElementById("btnConfirmType")?.addEventListener("click", async () => {
-    if (!selectedType) {
-        alert("يرجى اختيار نوع الكرت أولاً");
-        return;
-    }
-    await showCardFields(currentCard || {});
+// رندر موسيقى الخلفية
+function renderGiftBgMusic() {
+    const container = document.getElementById("giftBgMusicContainer");
+    if (!container) return;
+    container.innerHTML = "";
+    
+    if (!giftBgMusicState) return;
+
+    const row = document.createElement("div");
+    row.className = "tl-audio-row";
+    row.innerHTML = `
+        <audio controls src="${giftBgMusicState.previewUrl}"></audio>
+        <button type="button" class="tl-btn-remove"><i class="fa-solid fa-trash"></i></button>
+    `;
+    
+    const audio = row.querySelector("audio");
+    audio.addEventListener("play", () => dashboardAudioManager.play(audio));
+    
+    row.querySelector(".tl-btn-remove").addEventListener("click", () => {
+        giftBgMusicState = null;
+        renderGiftBgMusic();
+    });
+    
+    container.appendChild(row);
+}
+
+// --- ربط الأحداث (Event Listeners) ---
+
+// رفع الصور
+document.getElementById("giftImages")?.addEventListener("change", (e) => {
+    const files = Array.from(e.target.files);
+    files.forEach(file => {
+        if (!file.type.startsWith("image/")) return;
+        const previewUrl = URL.createObjectURL(file);
+        // إسناد رسالة عشوائية من القائمة
+        const randomMsg = DEFAULT_MESSAGES[Math.floor(Math.random() * DEFAULT_MESSAGES.length)];
+        
+        giftImagesState.push({
+            file,
+            previewUrl,
+            caption: randomMsg,
+            existing: null
+        });
+    });
+    renderGiftPhotos();
+    e.target.value = ""; // تصفير
 });
 
-// ============================================================
-// 📋 عرض الحقول حسب النوع
-// ============================================================
-async function showCardFields(card) {
-    if (!selectedType) return;
-
-    hide(document.getElementById("stepTypeSelect"));
-    show(document.getElementById("stepCardFields"));
-
-    const modalTitle = document.getElementById("modalTitle");
-    if (modalTitle) modalTitle.innerHTML = `<i class="fa-solid ${selectedType.icon}"></i> ${selectedType.label}`;
-
-    hide(document.getElementById("giftFields"));
-    hide(document.getElementById("bookFields"));
-    hide(document.getElementById("businessFields"));
-    hide(document.getElementById("petFields"));
-
-    const protectionSection = document.getElementById("protectionSection");
-    if (selectedType.protected) {
-        show(protectionSection);
-        if (card.securityQuestion) {
-            document.getElementById("securityQuestionInput").value = card.securityQuestion;
+// رفع الفيديوهات
+document.getElementById("giftVideoInput")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files);
+    
+    for (const file of files) {
+        if (!file.type.startsWith("video/")) continue;
+        
+        const duration = await getVideoDuration(file);
+        const currentTotal = giftVideosState.reduce((acc, v) => acc + (v.duration || 0), 0);
+        
+        if (currentTotal + duration > 20.05) { // 20.05 لتجنب مشاكل الكسور العشرية
+            alert(`عذراً، مدة الفيديو (${duration.toFixed(1)} ث) تتجاوز الحد المتبقي (${Math.max(0, 20 - currentTotal).toFixed(1)} ث).`);
+            continue;
         }
-    } else {
-        hide(protectionSection);
+        
+        giftVideosState.push({
+            file,
+            title: file.name,
+            duration: duration,
+            existing: null,
+            previewUrl: URL.createObjectURL(file)
+        });
     }
+    
+    renderGiftVideos();
+    updateVideoDuration();
+    e.target.value = "";
+});
 
-    // ========== كرت هدية ==========
-    if (selectedType.id === "gift") {
-        show(document.getElementById("giftFields"));
-        document.getElementById("giftTitle").value = card.title || "";
+// رفع الأغنية
+document.getElementById("giftSongInput")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file || !file.type.startsWith("audio/")) return;
+    giftSongState = {
+        file,
+        title: file.name,
+        existing: null,
+        previewUrl: URL.createObjectURL(file)
+    };
+    renderGiftSong();
+    e.target.value = "";
+});
 
-        if (card.message && typeof card.message === "object" && card.message.ciphertext) {
-            try {
-                if (currentEncryptionKey) {
-                    const decrypted = await decryptText(card.message.ciphertext, card.message.iv, currentEncryptionKey);
-                    document.getElementById("giftMessage").value = decrypted;
-                } else {
-                    document.getElementById("giftMessage").value = "";
-                    document.getElementById("giftMessage").placeholder = "🔒 الرسالة مشفرة";
-                }
-            } catch (e) {
-                document.getElementById("giftMessage").value = "";
-                document.getElementById("giftMessage").placeholder = "⚠️ الإجابة خاطئة";
+// رفع موسيقى الخلفية
+document.getElementById("editBgMusic")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file || !file.type.startsWith("audio/")) return;
+    giftBgMusicState = {
+        file,
+        existing: null,
+        previewUrl: URL.createObjectURL(file)
+    };
+    renderGiftBgMusic();
+    e.target.value = "";
+});
+
+// دالة تحميل البيانات عند فتح الكرت للتعديل
+function hydrateGiftMediaFromCard(card) {
+    giftImagesState = [];
+    giftVideosState = [];
+    giftSongState = null;
+    giftBgMusicState = null;
+
+    // استرجاع الصور
+    if (Array.isArray(card.images)) {
+        card.images.forEach(img => {
+            if (typeof img === 'string') {
+                giftImagesState.push({ previewUrl: img, caption: "", existing: { url: img } });
+            } else if (img && img.url) {
+                giftImagesState.push({ previewUrl: img.url, caption: img.caption || "", existing: img });
             }
-        } else {
-            document.getElementById("giftMessage").value = card.message || "";
-        }
-
-        hydrateGiftMediaFromCard(card);
+        });
     }
+
+    // استرجاع الفيديوهات
+    const vids = card.videos || (card.video ? [card.video] : []);
+    vids.forEach(v => {
+        if (v && v.url) {
+            // فيديوهات قديمة قد لا تحتوي على مدة محفوظة، نضع 0 مؤقتاً حتى لا نعطل الواجهة
+            giftVideosState.push({ 
+                existing: v, 
+                title: v.title || "فيديو", 
+                duration: v.duration || 0, 
+                previewUrl: v.url 
+            });
+        }
+    });
+
+    // استرجاع الأغنية (نأخذ أول عنصر من audioTracks إن وجد)
+    if (Array.isArray(card.audioTracks) && card.audioTracks.length > 0) {
+        const t = card.audioTracks[0];
+        if (typeof t === 'string') {
+            giftSongState = { existing: { url: t }, previewUrl: t, title: "أغنية" };
+        } else if (t && t.url) {
+            giftSongState = { existing: t, previewUrl: t.url, title: t.title || "أغنية" };
+        }
+    }
+
+    // استرجاع موسيقى الخلفية
+    if (card.bgMusicUrl) {
+        giftBgMusicState = { existing: { url: card.bgMusicUrl }, previewUrl: card.bgMusicUrl };
+    }
+
+    renderGiftPhotos();
+    renderGiftVideos();
+    updateVideoDuration();
+    renderGiftSong();
+    renderGiftBgMusic();
 }
 
-// ============================================================
-// 💾 حفظ التعديلات (مع دعم card.videos و card.audioTracks)
-// ============================================================
-async function handleSaveCard(e) {
-    if (e) e.preventDefault();
-    if (!currentCard || !selectedType) return;
-
-    const btnSave = document.getElementById("btnSaveCard");
-    if (btnSave) {
-        btnSave.disabled = true;
-        btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...';
-    }
-
-    try {
-        let keyToUse = currentEncryptionKey;
-
-        if (selectedType.protected) {
-            const answerInput = document.getElementById("securityAnswerInput")?.value?.trim();
-            if (answerInput) {
-                const saltBytes = currentCard.salt
-                    ? base64UrlToBytes(currentCard.salt)
-                    : generateSalt();
-                keyToUse = await deriveFinalKey(answerInput, null, saltBytes);
-                currentEncryptionKey = keyToUse;
-            }
-        }
-
-        const updatePayload = {
-            type: selectedType.id,
-            updatedAt: serverTimestamp()
-        };
-
-        if (selectedType.id === "gift") {
-            const titleVal = document.getElementById("giftTitle")?.value?.trim() || "";
-            const msgVal = document.getElementById("giftMessage")?.value || "";
-            updatePayload.title = titleVal;
-
-            if (msgVal) {
-                if (keyToUse) {
-                    const encryptedMsg = await encryptText(msgVal, keyToUse);
-                    updatePayload.message = {
-                        ciphertext: encryptedMsg.ciphertext,
-                        iv: encryptedMsg.iv,
-                        encrypted: true
-                    };
-                } else {
-                    updatePayload.message = msgVal;
-                }
-            }
-
-            const { finalVideos, finalAudioTracks } = await buildGiftMediaPayloads(keyToUse);
-            updatePayload.videos = finalVideos;
-            if (finalVideos.length > 0) {
-                updatePayload.video = finalVideos[0];
-            }
-            updatePayload.audioTracks = finalAudioTracks;
-        }
-
-        await updateDoc(doc(db, "cards", currentCard.id), updatePayload);
-        alert("✅ تم حفظ التعديلات بنجاح!");
-        await loadUserCards(currentUser.uid);
-    } catch (error) {
-        console.error(error);
-        alert("❌ حدث خطأ أثناء الحفظ: " + error.message);
-    } finally {
-        if (btnSave) {
-            btnSave.disabled = false;
-            btnSave.innerHTML = '<i class="fa-solid fa-save"></i> حفظ التعديلات';
+// دالة بناء البيانات للحفظ
+async function buildGiftMediaPayloads(key) {
+    const finalImages = [];
+    for (const img of giftImagesState) {
+        if (img.existing && !img.file) {
+            finalImages.push({ ...img.existing, caption: img.caption });
+        } else if (img.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const compressed = await compressImage(img.file, 1920, 0.85);
+            const enc = await encryptFile(compressed, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalImages.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: "image/jpeg",
+                caption: img.caption
+            });
         }
     }
+
+    const finalVideos = [];
+    for (const vid of giftVideosState) {
+        if (vid.existing && !vid.file) {
+            finalVideos.push({ ...vid.existing, title: vid.title });
+        } else if (vid.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const enc = await encryptFile(vid.file, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalVideos.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: vid.file.type || "video/mp4",
+                title: vid.title,
+                duration: vid.duration // حفظ المدة للمستقبل
+            });
+        }
+    }
+
+    let finalAudioTracks = [];
+    if (giftSongState) {
+        if (giftSongState.existing && !giftSongState.file) {
+            finalAudioTracks.push({ ...giftSongState.existing });
+        } else if (giftSongState.file) {
+            if (!key) throw new Error("التشفير مطلوب");
+            const enc = await encryptFile(giftSongState.file, key);
+            const url = await uploadEncryptedToCloudinary(enc.encryptedBlob);
+            finalAudioTracks.push({
+                url,
+                iv: bytesToBase64Url(enc.iv),
+                encrypted: true,
+                mimeType: giftSongState.file.type || "audio/mpeg",
+                title: giftSongState.title
+            });
+        }
+    }
+
+    let finalBgMusicUrl = null;
+    if (giftBgMusicState) {
+        if (giftBgMusicState.existing && !giftBgMusicState.file) {
+            finalBgMusicUrl = giftBgMusicState.existing.url;
+        } else if (giftBgMusicState.file) {
+            const url = await uploadToCloudinary(giftBgMusicState.file, "auto");
+            finalBgMusicUrl = url;
+        }
+    }
+
+    return { finalImages, finalVideos, finalAudioTracks, finalBgMusicUrl };
 }
-
-document.getElementById("btnSaveCard")?.addEventListener("click", handleSaveCard);
-document.getElementById("editCardForm")?.addEventListener("submit", handleSaveCard);
