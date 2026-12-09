@@ -234,9 +234,7 @@ function buildMessage(message) {
 function buildGallery() {
     const n = giftImages.length;
     const cards = giftImages.map((url, i) => {
-        // التحقق مما إذا كانت الصورة تحتوي على كلام
         const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
-
         return `
         <article class="tl-gift-flip-card${i === 0 ? " is-active" : ""}"
                  data-index="${i}" data-flipped="false"
@@ -246,9 +244,7 @@ function buildGallery() {
             <div class="tl-gift-flip-inner">
                 <div class="tl-gift-flip-face tl-gift-flip-front">
                     <img src="${url}" alt="صورة ${i + 1}" loading="${i < 3 ? "eager" : "lazy"}" draggable="false">
-                    
                     ${hasCaption ? `<span class="tl-gift-flip-hint">اضغط على الصورة لرؤية ما تحمله</span>` : ""}
-                    
                 </div>
                 <div class="tl-gift-flip-face tl-gift-flip-back" aria-hidden="true">
                     <div class="tl-gift-flip-back-inner">
@@ -273,18 +269,14 @@ function buildGallery() {
 
 function buildVideos() {
     return `
-    <section class="tl-gift-section tl-gift-section--light" id="tl-gift-section-videos">
-        <div class="tl-gift-section-head">
-            <h3 class="tl-gift-section-title"><i class="fa-solid fa-video"></i> الفيديوهات (${giftVideos.length})</h3>
-        </div>
+    <section class="tl-gift-section" id="tl-gift-section-videos">
         <div class="tl-gift-videos-grid">
             ${giftVideos.map((v, i) => `
-                <button type="button" class="tl-gift-video-tile" data-index="${i}" style="--i:${i}" aria-label="تشغيل ${escapeHtml(v.title)}">
+                <div class="tl-gift-video-tile" data-index="${i}" style="--i:${i}" role="button" tabindex="0" aria-label="تشغيل الفيديو">
                     <video class="tl-gift-video-thumb" src="${v.url}#t=0.1" preload="metadata" muted playsinline aria-hidden="true"></video>
                     <span class="tl-gift-video-scrim" aria-hidden="true"></span>
                     <span class="tl-gift-video-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span>
-                    <span class="tl-gift-video-title">${escapeHtml(v.title)}</span>
-                </button>
+                </div>
             `).join("")}
         </div>
     </section>`;
@@ -353,9 +345,34 @@ function buildBgMusicUi() {
 function buildVideoModal() {
     return `
     <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true" role="dialog" aria-modal="true">
-        <div class="tl-gift-video-modal-inner">
-            <button type="button" class="tl-gift-video-modal-close" id="tlGiftVideoClose" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-            <video id="tlGiftVideoEl" controls playsinline preload="metadata"></video>
+        <div class="tl-gift-cinematic-frame" id="tlGiftCinematicFrame">
+            <video id="tlGiftVideoEl" playsinline preload="metadata"></video>
+            
+            <div class="tl-gift-video-ui">
+                <div class="tl-gift-video-top-bar">
+                    <button type="button" class="tl-gift-video-close" id="tlGiftVideoClose" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                
+                <div class="tl-gift-video-center">
+                    <button type="button" class="tl-gift-video-big-play" id="tlGiftVideoBigPlay" aria-label="تشغيل"><i class="fa-solid fa-play"></i></button>
+                </div>
+                
+                <div class="tl-gift-video-bottom-bar">
+                    <div class="tl-gift-video-progress" id="tlGiftVideoProgress">
+                        <div class="tl-gift-video-progress-fill" id="tlGiftVideoProgressFill"></div>
+                    </div>
+                    <div class="tl-gift-video-controls">
+                        <button type="button" class="tl-gift-video-btn" id="tlGiftVideoPlay" aria-label="تشغيل/إيقاف"><i class="fa-solid fa-play"></i></button>
+                        <div class="tl-gift-video-time" id="tlGiftVideoTime">0:00 / 0:00</div>
+                        <div class="tl-gift-video-spacer"></div>
+                        <div class="tl-gift-video-volume-wrap">
+                            <button type="button" class="tl-gift-video-btn" id="tlGiftVideoMute" aria-label="كتم الصوت"><i class="fa-solid fa-volume-high"></i></button>
+                            <input type="range" class="tl-gift-video-volume" id="tlGiftVideoVolume" min="0" max="1" step="0.05" value="1" aria-label="مستوى الصوت">
+                        </div>
+                        <button type="button" class="tl-gift-video-btn" id="tlGiftVideoFullscreen" aria-label="ملء الشاشة"><i class="fa-solid fa-expand"></i></button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>`;
 }
@@ -499,7 +516,7 @@ function updateBgMusicUi(isPlaying) {
 }
 
 /* ────────────────────────────────────────────────────────────
-   Gallery — Layered Deck + Tap to Flip + Auto-Reset
+   Gallery
    ──────────────────────────────────────────────────────────── */
 function bindGallery() {
     if (!giftImages.length) return;
@@ -523,7 +540,6 @@ function bindGallery() {
                 else if (i === newIndex + 1) card.classList.add("is-next");
             }
 
-            // إعادة الصورة للوجه الأمامي إذا لم تعد في المنتصف
             if (i !== newIndex && card.dataset.flipped === "true") {
                 card.dataset.flipped = "false";
                 card.querySelector(".tl-gift-flip-back")?.setAttribute("aria-hidden", "true");
@@ -535,10 +551,8 @@ function bindGallery() {
         const onTap = (e) => {
             if (Date.now() < carouselSuppressClickUntil) return;
             
-            // لا تفعل شيئاً إذا لم تكن البطاقة النشطة
             if (i !== activeIndex) return;
 
-            // منع القلب إذا لم تكن هناك رسالة
             const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
             if (!hasCaption) return;
 
@@ -572,7 +586,6 @@ function bindGallery() {
         });
     });
 
-    // منع القلب أثناء وبعد السحب فوراً
     const onScroll = () => { carouselSuppressClickUntil = Date.now() + 220; };
     viewport.addEventListener("scroll", onScroll, { passive: true });
     cleanupFns.push(() => viewport.removeEventListener("scroll", onScroll));
@@ -594,31 +607,78 @@ function bindGallery() {
     updateActiveState(0);
 }
 
-
 /* ────────────────────────────────────────────────────────────
-   Videos
+   Videos — Cinematic Player
    ──────────────────────────────────────────────────────────── */
 function bindVideos() {
     if (!giftVideos.length) return;
     const modal = document.getElementById("tlGiftVideoModal");
+    const frame = document.getElementById("tlGiftCinematicFrame");
     const video = document.getElementById("tlGiftVideoEl");
     const closeBtn = document.getElementById("tlGiftVideoClose");
-    if (!modal || !video) return;
+    const playBtn = document.getElementById("tlGiftVideoPlay");
+    const bigPlayBtn = document.getElementById("tlGiftVideoBigPlay");
+    const progressBar = document.getElementById("tlGiftVideoProgress");
+    const progressFill = document.getElementById("tlGiftVideoProgressFill");
+    const timeDisplay = document.getElementById("tlGiftVideoTime");
+    const muteBtn = document.getElementById("tlGiftVideoMute");
+    const volumeSlider = document.getElementById("tlGiftVideoVolume");
+    const fullscreenBtn = document.getElementById("tlGiftVideoFullscreen");
+    
+    if (!modal || !video || !frame) return;
 
     audioManager.registerForeground(video);
 
     let lastFocused = null;
+    let idleTimeout = null;
+
+    const formatTime = (s) => {
+        if (!Number.isFinite(s) || s < 0) return "0:00";
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60);
+        return `${m}:${sec.toString().padStart(2, "0")}`;
+    };
+
+    const resetIdleTimer = () => {
+        if (idleTimeout) clearTimeout(idleTimeout);
+        frame.classList.remove("is-idle");
+        if (!video.paused) {
+            idleTimeout = setTimeout(() => {
+                frame.classList.add("is-idle");
+            }, 2500);
+        }
+    };
+
+    const updatePlayState = () => {
+        const isPaused = video.paused;
+        playBtn.innerHTML = isPaused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+        bigPlayBtn.innerHTML = isPaused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+        
+        if (isPaused) {
+            bigPlayBtn.classList.remove("is-playing");
+            frame.classList.remove("is-idle");
+            if (idleTimeout) clearTimeout(idleTimeout);
+        } else {
+            bigPlayBtn.classList.add("is-playing");
+            resetIdleTimer();
+        }
+    };
 
     const openVideo = (idx) => {
         const data = giftVideos[idx];
         if (!data) return;
         lastFocused = document.activeElement;
         video.src = data.url;
+        video.volume = volumeSlider ? parseFloat(volumeSlider.value) : 1;
+        video.muted = false;
+        
         modal.classList.add("tl-gift-active");
         modal.setAttribute("aria-hidden", "false");
         document.body.style.overflow = "hidden";
+        
         video.play().catch(() => {});
         closeBtn?.focus({ preventScroll: true });
+        updatePlayState();
     };
 
     const closeVideo = () => {
@@ -626,10 +686,65 @@ function bindVideos() {
         modal.classList.remove("tl-gift-active");
         modal.setAttribute("aria-hidden", "true");
         document.body.style.overflow = "";
+        
+        if (idleTimeout) clearTimeout(idleTimeout);
+        frame.classList.remove("is-idle");
+        
         if (lastFocused && typeof lastFocused.focus === "function") {
             try { lastFocused.focus({ preventScroll: true }); } catch {}
         }
         lastFocused = null;
+    };
+
+    const togglePlay = () => {
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+    };
+
+    const onTimeUpdate = () => {
+        if (Number.isFinite(video.duration) && video.duration > 0) {
+            const pct = (video.currentTime / video.duration) * 100;
+            progressFill.style.width = pct + "%";
+        }
+        timeDisplay.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+    };
+
+    const onProgressClick = (e) => {
+        if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+        const rect = progressBar.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        video.currentTime = ratio * video.duration;
+    };
+
+    const onVolumeChange = () => {
+        muteBtn.innerHTML = video.muted || video.volume === 0 
+            ? '<i class="fa-solid fa-volume-xmark"></i>' 
+            : '<i class="fa-solid fa-volume-high"></i>';
+        if (volumeSlider && !video.muted) {
+            volumeSlider.value = video.volume;
+        }
+    };
+
+    const onMuteToggle = () => {
+        video.muted = !video.muted;
+        if (!video.muted && video.volume === 0) {
+            video.volume = 1;
+        }
+    };
+
+    const onVolumeInput = (e) => {
+        video.volume = parseFloat(e.target.value);
+        video.muted = video.volume === 0;
+    };
+
+    const onFullscreen = () => {
+        if (!document.fullscreenElement) {
+            if (frame.requestFullscreen) frame.requestFullscreen();
+            else if (frame.webkitRequestFullscreen) frame.webkitRequestFullscreen();
+        } else {
+            if (document.exitFullscreen) document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
     };
 
     const tiles = document.querySelectorAll(".tl-gift-video-tile");
@@ -648,11 +763,51 @@ function bindVideos() {
     modal.addEventListener("click", onBackdrop);
     document.addEventListener("keydown", onKey);
 
+    bigPlayBtn.addEventListener("click", togglePlay);
+    playBtn.addEventListener("click", togglePlay);
+    video.addEventListener("click", togglePlay);
+    
+    progressBar.addEventListener("click", onProgressClick);
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("play", updatePlayState);
+    video.addEventListener("pause", updatePlayState);
+    
+    muteBtn.addEventListener("click", onMuteToggle);
+    volumeSlider?.addEventListener("input", onVolumeInput);
+    video.addEventListener("volumechange", onVolumeChange);
+    
+    fullscreenBtn.addEventListener("click", onFullscreen);
+    
+    frame.addEventListener("mousemove", resetIdleTimer);
+    frame.addEventListener("touchstart", resetIdleTimer, {passive: true});
+    video.addEventListener("ended", () => {
+        frame.classList.remove("is-idle");
+        updatePlayState();
+    });
+
     cleanupFns.push(() => {
         closeVideo();
         closeBtn?.removeEventListener("click", closeVideo);
         modal.removeEventListener("click", onBackdrop);
         document.removeEventListener("keydown", onKey);
+        
+        bigPlayBtn.removeEventListener("click", togglePlay);
+        playBtn.removeEventListener("click", togglePlay);
+        video.removeEventListener("click", togglePlay);
+        
+        progressBar.removeEventListener("click", onProgressClick);
+        video.removeEventListener("timeupdate", onTimeUpdate);
+        video.removeEventListener("play", updatePlayState);
+        video.removeEventListener("pause", updatePlayState);
+        
+        muteBtn.removeEventListener("click", onMuteToggle);
+        volumeSlider?.removeEventListener("input", onVolumeInput);
+        video.removeEventListener("volumechange", onVolumeChange);
+        
+        fullscreenBtn.removeEventListener("click", onFullscreen);
+        frame.removeEventListener("mousemove", resetIdleTimer);
+        frame.removeEventListener("touchstart", resetIdleTimer);
+        
         audioManager.unregisterForeground(video);
     });
 }
