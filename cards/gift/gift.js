@@ -166,7 +166,7 @@ export async function render(card, cardId, key) {
     }
 
     bindOpenExperience();
-    bindEnvelope(); // <-- سطر جديد
+    bindEnvelope();
     bindBgMusic();
     bindGallery();
     bindVideos();
@@ -255,18 +255,48 @@ function buildMessage(message) {
 }
 
 function bindEnvelope() {
+    const section = document.getElementById('tl-gift-section-letter');
     const envelope = document.getElementById('tlGiftEnvelope');
-    if (!envelope) return;
-    let opened = envelope.dataset.envelopeOpened === 'true';
+    if (!envelope || !section) return;
+
+    // 1. فتح المظروف عند النقر
     const openEnvelope = () => {
-        if (opened) return;
-        opened = true;
+        if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
         envelope.classList.add('is-open');
     };
     envelope.addEventListener('click', openEnvelope);
+
+    // 2. إعادة الضبط بعد انتهاء حركة الاختفاء عند التمرير
+    const onTransitionEnd = (e) => {
+        // نتحقق من أن الحركة انتهت وأن العنصر خارج الشاشة
+        if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
+            envelope.classList.remove('is-open');
+            envelope.dataset.envelopeOpened = 'false';
+        }
+    };
+    envelope.addEventListener('transitionend', onTransitionEnd);
+
+    // 3. مراقبة التمرير (IntersectionObserver)
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                // عند الدخول للشاشة: إزالة حركة الاختفاء
+                envelope.classList.remove('tl-gift-letter-out');
+            } else {
+                // عند الخروج من الشاشة: إضافة حركة الاختفاء
+                envelope.classList.add('tl-gift-letter-out');
+            }
+        });
+    }, { threshold: 0.15 }); // يبدأ التأثير عندما يختفي 15% من القسم
+
+    observer.observe(section);
+
+    // التنظيف
     cleanupFns.push(() => {
         envelope.removeEventListener('click', openEnvelope);
+        envelope.removeEventListener('transitionend', onTransitionEnd);
+        observer.disconnect();
     });
 }
 
