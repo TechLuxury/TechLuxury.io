@@ -264,25 +264,15 @@ function bindEnvelope() {
         if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
         envelope.classList.add('is-open');
-        
-        // إضافة كلاس للقسم للسماح بضبط الارتفاع
-        section.classList.add('is-letter-open');
 
-        // انتظار بسيط حتى يتم رسم الرسالة، ثم قياس ارتفاعها وتوسيطها
-        setTimeout(() => {
-            const letter = envelope.querySelector('.tl-gift-letter');
-            if (letter) {
-                // ضبط ارتفاع القسم ليتسع للرسالة ومنع تداخلها مع القسم التالي
+        // إضافة مساحة ديناميكية للمظروف ليتسع للرسالة ويدفع الصور للأسفل
+        const letter = envelope.querySelector('.tl-gift-letter');
+        if (letter) {
+            setTimeout(() => {
                 const letterHeight = letter.offsetHeight;
-                const envelopeHeight = envelope.offsetHeight;
-                if (letterHeight > envelopeHeight) {
-                    section.style.minHeight = `${letterHeight + 60}px`;
-                }
-                
-                // التمرير التلقائي لتوسيط الرسالة في الشاشة
-                letter.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        }, 100);
+                envelope.style.minHeight = (letterHeight + 80) + 'px';
+            }, 50);
+        }
     };
     envelope.addEventListener('click', openEnvelope);
 
@@ -291,8 +281,7 @@ function bindEnvelope() {
         if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
             envelope.classList.remove('is-open');
             envelope.dataset.envelopeOpened = 'false';
-            section.classList.remove('is-letter-open');
-            section.style.minHeight = ''; // إزالة الارتفاع الديناميكي
+            envelope.style.minHeight = ''; // إزالة المساحة الإضافية
         }
     };
     envelope.addEventListener('transitionend', onTransitionEnd);
@@ -501,7 +490,12 @@ function bindOpenExperience() {
         });
 
         setTimeout(() => {
-            content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+            const firstSection = content.querySelector(".tl-gift-section");
+            if (firstSection) {
+                firstSection.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+            } else {
+                content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+            }
         }, 500);
     };
 
