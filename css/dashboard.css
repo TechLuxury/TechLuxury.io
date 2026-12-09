@@ -614,6 +614,194 @@
     border-radius: 3px;
 }
 
+/* ============================================================
+   Nocturne Atelier Gift Editor (Dashboard)
+   ============================================================ */
+.tl-gift-editor {
+    --tl-bg: #0A080C;
+    --tl-surface: #14101A;
+    --tl-surface-hover: #1C1418;
+    --tl-gold: #D4A374;
+    --tl-gold-light: #E8D4BC;
+    --tl-text: #EDE4DC;
+    --tl-text-muted: #9A8B82;
+    --tl-border: rgba(212, 163, 116, 0.2);
+    
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    color: var(--tl-text);
+}
+
+.tl-editor-section {
+    background: var(--tl-surface);
+    border: 1px solid var(--tl-border);
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.tl-editor-section .section-title {
+    color: var(--tl-gold);
+    margin-top: 0;
+    margin-bottom: 8px;
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.tl-editor-hint {
+    font-size: 0.85rem;
+    color: var(--tl-text-muted);
+    margin-bottom: 16px;
+}
+
+/* Upload Zones */
+.tl-upload-zone {
+    border: 2px dashed var(--tl-border);
+    border-radius: 12px;
+    background: rgba(212, 163, 116, 0.03);
+    transition: all 0.3s ease;
+    margin-bottom: 16px;
+}
+.tl-upload-zone:hover {
+    background: rgba(212, 163, 116, 0.08);
+    border-color: var(--tl-gold);
+}
+.tl-upload-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    cursor: pointer;
+    color: var(--tl-gold-light);
+    font-weight: 600;
+}
+.tl-upload-label i {
+    font-size: 1.5rem;
+}
+
+/* Media Grid & Lists */
+.tl-media-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+}
+.tl-media-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Cards */
+.tl-media-card {
+    background: #000;
+    border: 1px solid var(--tl-border);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+.tl-media-card img, .tl-media-card video {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-bottom: 1px solid var(--tl-border);
+}
+
+.tl-media-content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--tl-surface);
+}
+
+.tl-media-content textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--tl-border);
+    border-radius: 8px;
+    color: var(--tl-gold-light);
+    font-size: 0.85rem;
+    padding: 8px;
+    resize: vertical;
+    min-height: 60px;
+    font-family: inherit;
+}
+.tl-media-content textarea:focus {
+    outline: none;
+    border-color: var(--tl-gold);
+}
+
+.tl-btn-remove {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.tl-btn-remove:hover {
+    background: rgba(239, 68, 68, 0.3);
+}
+
+/* Audio Rows */
+.tl-audio-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--tl-border);
+    border-radius: 8px;
+}
+.tl-audio-row audio {
+    height: 36px;
+    flex: 1;
+    outline: none;
+}
+
+/* Video Duration Meter */
+.tl-duration-meter {
+    margin-bottom: 16px;
+    background: rgba(0,0,0,0.2);
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--tl-border);
+}
+.tl-duration-text {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: var(--tl-text-muted);
+    margin-bottom: 8px;
+}
+.tl-duration-text strong {
+    color: var(--tl-gold-light);
+}
+.tl-progress-bar {
+    height: 6px;
+    background: rgba(212, 163, 116, 0.2);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.tl-progress-fill {
+    height: 100%;
+    background: var(--tl-gold);
+    width: 0%;
+    transition: width 0.3s ease;
+}
+.tl-progress-fill.bg-danger {
+    background: #f87171;
+}
+
 /* ===============================
    Section Title (inside modal)
 =============================== */
