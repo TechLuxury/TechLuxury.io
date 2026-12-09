@@ -202,59 +202,86 @@
                     <!-- =========================
                          Type: Gift Card
                     ========================== -->
-                    <div id="giftFields" class="hidden">
-                        <div class="form-group">
-                            <label for="giftTitle">
-                                <i class="fa-solid fa-heading"></i>
-                                عنوان الهدية
-                            </label>
-                            <input type="text" id="giftTitle" placeholder="مثال: إلى أغلى إنسانة ❤️">
-                        </div>
+<div id="giftFields" class="hidden tl-gift-editor">
+    
+    <!-- الصور والرسائل -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-images"></i> الصور والذكريات</h3>
+        <p class="tl-editor-hint">أضف صورك، وسنقوم بإضافة رسالة رومانسية تلقائياً لكل صورة. يمكنك تعديلها أو حذفها.</p>
+        
+        <div class="tl-upload-zone" id="giftImagesDropZone">
+            <input type="file" id="giftImages" accept="image/*" multiple hidden>
+            <label for="giftImages" class="tl-upload-label">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>اضغط لاختيار الصور أو اسحبها هنا</span>
+            </label>
+        </div>
+        
+        <div id="giftPhotosContainer" class="tl-media-grid"></div>
+    </div>
 
-                        <div class="form-group">
-                            <label for="giftMessage">
-                                <i class="fa-solid fa-comment-dots"></i>
-                                الرسالة / الكلمة
-                            </label>
-                            <textarea id="giftMessage" rows="4" placeholder="اكتب رسالتك الخاصة هنا..."></textarea>
-                        </div>
+    <!-- الفيديوهات (بحد أقصى 20 ثانية) -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-video"></i> الفيديوهات (بحد أقصى 20 ثانية)</h3>
+        
+        <div class="tl-duration-meter">
+            <div class="tl-duration-text">
+                <span>المدة المستخدمة: <strong id="vidUsed">0</strong> / 20 ثانية</span>
+                <span>المتبقي: <strong id="vidRemaining">20</strong> ثانية</span>
+            </div>
+            <div class="tl-progress-bar"><div class="tl-progress-fill" id="vidProgress"></div></div>
+        </div>
 
-                        <h3 class="section-title">
-                            <i class="fa-solid fa-images"></i>
-                            الصور
-                        </h3>
+        <div class="tl-upload-zone">
+            <input type="file" id="giftVideoInput" accept="video/*" multiple hidden>
+            <label for="giftVideoInput" class="tl-upload-label">
+                <i class="fa-solid fa-film"></i>
+                <span>إضافة فيديو</span>
+            </label>
+        </div>
 
-                        <div class="form-group">
-                            <label>
-                                <i class="fa-solid fa-image"></i>
-                                الصور المحفوظة (<span id="giftImagesCount">0</span>)
-                            </label>
-                            <div class="current-images-container" id="giftCurrentImages"></div>
-                        </div>
+        <div id="giftVideosContainer" class="tl-media-list"></div>
+    </div>
 
-                        <div class="form-group">
-                            <label for="giftImages">
-                                <i class="fa-solid fa-upload"></i>
-                                إضافة صور جديدة
-                            </label>
-                            <input type="file" id="giftImages" accept="image/*" multiple>
-                            <span class="file-status" id="giftImagesStatus"></span>
-                        </div>
+    <!-- الأغنية المخصصة -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-music"></i> الأغنية المخصصة</h3>
+        <div class="tl-upload-zone">
+            <input type="file" id="giftSongInput" accept="audio/*" hidden>
+            <label for="giftSongInput" class="tl-upload-label">
+                <i class="fa-solid fa-headphones"></i>
+                <span>اختيار ملف صوتي</span>
+            </label>
+        </div>
+        <div id="giftSongContainer" class="tl-media-list"></div>
+    </div>
 
-                        <h3 class="section-title">
-                            <i class="fa-solid fa-video"></i>
-                            الفيديو (اختياري)
-                        </h3>
+    <!-- موسيقى الخلفية -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-volume-high"></i> موسيقى الخلفية</h3>
+        <p class="tl-editor-hint">ستعمل هذه الموسيقى تلقائياً في الخلفية عند فتح الهدية.</p>
+        <div class="tl-upload-zone">
+            <!-- تم الاحتفاظ بالـ ID الأصلي للتوافق -->
+            <input type="file" id="editBgMusic" accept="audio/*" hidden>
+            <label for="editBgMusic" class="tl-upload-label">
+                <i class="fa-solid fa-compact-disc"></i>
+                <span>اختيار موسيقى الخلفية</span>
+            </label>
+        </div>
+        <div id="giftBgMusicContainer" class="tl-media-list"></div>
+    </div>
 
-                        <div class="form-group">
-                            <label for="giftVideo">
-                                <i class="fa-solid fa-film"></i>
-                                فيديو الكرت
-                            </label>
-                            <input type="file" id="giftVideo" accept="video/*">
-                            <span class="file-status" id="giftVideoStatus"></span>
-                        </div>
-                    </div>
+    <!-- عنوان ورسالة الهدية العامة (اختياري، يمكن تركه إن كان موجوداً سابقاً) -->
+    <div class="tl-editor-section">
+        <h3 class="section-title"><i class="fa-solid fa-envelope-open-text"></i> الرسالة العامة</h3>
+        <div class="form-group">
+            <input type="text" id="giftTitle" placeholder="عنوان الهدية (مثال: إلى أغلى إنسانة)">
+        </div>
+        <div class="form-group">
+            <textarea id="giftMessage" rows="3" placeholder="اكتب رسالتك الرئيسية هنا..."></textarea>
+        </div>
+    </div>
+</div>
 
                     <!-- =========================
                          Type: Memory Book
