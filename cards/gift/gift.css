@@ -1031,14 +1031,13 @@ body:has(.tl-gift-card) #lightbox img {
     .tl-gift-section-nav { display: none; }
     .tl-gift-video-volume { display: none; }
 
-    /* إعطاء مساحة تنفس للفيديو على الهاتف حتى لا يغطي الشاشة بالكامل */
     .tl-gift-video-modal {
         padding: 16px;
-        background: rgba(5,4,6,.9); /* خلفية أشف قليلاً */
+        background: rgba(5,4,6,.9);
     }
     .tl-gift-cinematic-frame {
-        max-height: 85vh; /* لا يمتد لكامل طول الشاشة */
-        border-radius: 16px; /* زوايا أكثر نعومة */
+        max-height: 85vh;
+        border-radius: 16px;
     }
     .tl-gift-video-top-bar { padding: 10px; }
     .tl-gift-video-bottom-bar { padding: 0 10px 10px; }
@@ -1079,8 +1078,9 @@ body:has(.tl-gift-card) #lightbox img {
     .tl-gift-message-card, .tl-gift-playlist-item,
     .tl-gift-bgmusic, .tl-gift-bgmusic-panel,
     .tl-gift-mini-player, .tl-gift-video-ui,
-    .tl-gift-envelope, .tl-gift-envelope-flap, .tl-gift-letter, .tl-gift-envelope-heart,
-    .tl-gift-envelope-back, .tl-gift-envelope-text {
+    .tl-gift-envelope, .tl-gift-envelope-flap, .tl-gift-letter,
+    .tl-gift-envelope-heart, .tl-gift-envelope-back, .tl-gift-envelope-text,
+    .tl-gift-letter-content {
         transition-duration: .001ms !important;
         animation-duration: .001ms !important;
     }
@@ -1095,7 +1095,7 @@ body:has(.tl-gift-card) #lightbox img {
    ════════════════════════════════════════════════════════════ */
 
 /* ────────────────────────────────────────────────────────────
-   FIXED FULL-PAGE BACKGROUND  (مُستبدل)
+   FIXED FULL-PAGE BACKGROUND
    ──────────────────────────────────────────────────────────── */
 .tl-gift-card.has-bg-image::before {
     content: "";
@@ -1105,10 +1105,10 @@ body:has(.tl-gift-card) #lightbox img {
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    opacity: 0.25; /* يمكنك تعديل الشفافية حسب الحاجة */
+    opacity: 0.25;
     z-index: -1;
     pointer-events: none;
-    background-color: #0A080C; /* لون احتياطي */
+    background-color: #0A080C;
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -1130,7 +1130,7 @@ body:has(.tl-gift-card) #lightbox img {
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(212, 163, 116, 0.2);
     padding: 1.5rem 2.5rem;
-    border-radius: 999px; /* شكل كبسولة أنيق */
+    border-radius: 999px;
     box-shadow: 0 16px 40px rgba(0,0,0,0.4);
 }
 
@@ -1215,26 +1215,26 @@ body:has(.tl-gift-card) #lightbox img {
     }
 }
 
-/* ────────────────────────────────────────────────────────────
-   ROMANTIC ENVELOPE & LETTER
-   ──────────────────────────────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════
+   💌 ROMANTIC ENVELOPE & LETTER (REWRITTEN)
+   ════════════════════════════════════════════════════════════ */
 .tl-gift-letter-section {
-    /* إضافة مساحة 6rem في الأسفل لمنع التداخل مع قسم الصور */
-    margin: 4rem 0 6rem 0; 
+    margin: 4rem 0 6rem 0; /* مساحة أمان في الأسفل */
     display: flex;
     justify-content: center;
     perspective: 1200px;
     padding: 0 1rem;
+    transition: min-height 0.4s ease;
 }
 
 .tl-gift-envelope {
     position: relative;
     width: 100%;
-    max-width: 800px;
+    max-width: 800px; /* عرض كبير */
+    aspect-ratio: 1.6; /* شكل عريض (العرض ضعف الطول تقريباً) */
     cursor: pointer;
     transform-style: preserve-3d;
-    /* إضافة transition للـ min-height ليعمل بسلاسة عند التمدد */
-    transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), min-height 0.4s ease;
+    transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
 /* حركة الاختفاء عند التمرير */
@@ -1246,14 +1246,12 @@ body:has(.tl-gift-card) #lightbox img {
 
 /* الخلفية الأساسية للمظروف */
 .tl-gift-envelope-back {
-    position: relative;
-    width: 100%;
-    padding-bottom: 55%; /* نسبة عرض إلى ارتفاع (شكل أفقي عريض) */
+    position: absolute;
+    inset: 0;
     background: linear-gradient(145deg, #f5e6d3, #e8d5b5);
     border-radius: 8px;
     box-shadow: 0 15px 40px rgba(0,0,0,0.3);
     border: 1px solid #d4b896;
-    transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
 /* غطاء المظروف */
@@ -1271,10 +1269,8 @@ body:has(.tl-gift-card) #lightbox img {
     backface-visibility: hidden;
     border-radius: 8px 8px 0 0;
     z-index: 3;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
 }
 
-/* ختم القلب */
 .tl-gift-envelope-heart {
     position: absolute;
     top: 45%;
@@ -1288,7 +1284,6 @@ body:has(.tl-gift-card) #lightbox img {
     pointer-events: none;
 }
 
-/* نص "اضغط للفتح" */
 .tl-gift-envelope-text {
     position: absolute;
     bottom: 15%;
@@ -1298,52 +1293,71 @@ body:has(.tl-gift-card) #lightbox img {
     font-family: "Amiri", "Tajawal", serif;
     font-size: 1.2rem;
     color: #5a3e2b;
-    letter-spacing: 0.05em;
     z-index: 5;
     pointer-events: none;
     transition: opacity 0.4s ease;
 }
 
-/* الرسالة */
+/* ────────────────────────────────────────────────────────────
+   الرسالة (محصورة داخل المظروف)
+   ──────────────────────────────────────────────────────────── */
 .tl-gift-letter {
+    /* تحديد موقعها بدقة داخل المظروف (هامش 5% يمين ويسار، و 10% أعلى وأسفل) */
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 88%; /* أعرض من المظروف بقليل */
-    min-height: 200px; /* قصيرة وعريضة */
-    max-height: 60vh; /* لا تأخذ طول الشاشة بالكامل */
+    inset: 10% 5%;
+
     background: #fdf8f0;
     border-radius: 6px;
-    padding: 2.5rem 2rem;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
     border: 1px solid #e8d5b5;
 
-    /* الحالة الابتدائية (مخفية داخل المظروف) */
+    /* الحالة الابتدائية */
     opacity: 0;
     visibility: hidden;
-    transform: translate(-50%, -50%) scale(0.8) translateY(20px);
+    transform: translateY(20px) scale(0.95);
     transition: opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s, visibility 0s 0.8s;
     z-index: 2;
-    overflow-y: auto;
 
-    /* زخارف القلوب الصغيرة */
+    /* ترتيب المحتوى الداخلي */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* لمنع أي تمدد خارج المظروف */
+
+    /* الزخارف */
     background-image:
         radial-gradient(circle at 10% 10%, rgba(200,50,50,0.08) 2px, transparent 3px),
-        radial-gradient(circle at 90% 90%, rgba(200,50,50,0.08) 2px, transparent 3px),
-        radial-gradient(circle at 85% 15%, rgba(200,50,50,0.05) 1.5px, transparent 2.5px),
-        radial-gradient(circle at 15% 85%, rgba(200,50,50,0.05) 1.5px, transparent 2.5px);
+        radial-gradient(circle at 90% 90%, rgba(200,50,50,0.08) 2px, transparent 3px);
     background-size: 80px 80px;
 }
 
+/* محتوى النص مع شريط التمرير الداخلي */
 .tl-gift-letter-content {
+    padding: 1.5rem 2rem;
     font-family: "Amiri", "Tajawal", serif;
     font-size: 1.15rem;
     line-height: 2;
     color: #3d2c33;
     white-space: pre-wrap;
     word-break: break-word;
-    position: relative;
-    z-index: 1;
+
+    /* النص يملأ الطول، وإذا زاد يظهر Scroll داخلي */
+    flex: 1;
+    overflow-y: auto;
+}
+
+/* تخصيص شكل شريط التمرير ليكون أنيقاً */
+.tl-gift-letter-content::-webkit-scrollbar {
+    width: 6px;
+}
+.tl-gift-letter-content::-webkit-scrollbar-track {
+    background: transparent;
+}
+.tl-gift-letter-content::-webkit-scrollbar-thumb {
+    background: rgba(212, 163, 116, 0.4);
+    border-radius: 10px;
+}
+.tl-gift-letter-content::-webkit-scrollbar-thumb:hover {
+    background: rgba(212, 163, 116, 0.8);
 }
 
 /* ─────── حالة الفتح ─────── */
@@ -1351,7 +1365,7 @@ body:has(.tl-gift-card) #lightbox img {
     cursor: default;
 }
 
-/* إخفاء أجزاء المظروف تماماً عند الفتح */
+/* إخفاء أجزاء المظروف */
 .tl-gift-envelope.is-open .tl-gift-envelope-back,
 .tl-gift-envelope.is-open .tl-gift-envelope-flap,
 .tl-gift-envelope.is-open .tl-gift-envelope-heart,
@@ -1360,32 +1374,24 @@ body:has(.tl-gift-card) #lightbox img {
     pointer-events: none;
 }
 
-/* إظهار الرسالة بحركة سلسة */
+/* إظهار الرسالة */
 .tl-gift-envelope.is-open .tl-gift-letter {
     opacity: 1;
     visibility: visible;
-    transform: translate(-50%, -50%) scale(1) translateY(0);
+    transform: translateY(0) scale(1);
     transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s 0s;
 }
 
 /* استجابة للهواتف */
 @media (max-width: 640px) {
-    .tl-gift-envelope-back {
-        padding-bottom: 65%; /* تعديل النسبة قليلاً للهواتف */
+    .tl-gift-envelope {
+        aspect-ratio: 1.3; /* تعديل طفيف للشاشات الصغيرة */
     }
-    .tl-gift-letter {
-        padding: 1.5rem;
-        width: 92%;
+    .tl-gift-letter-content {
+        padding: 1rem;
         font-size: 1rem;
-        min-height: 150px;
     }
     .tl-gift-envelope-heart {
         font-size: 2.2rem;
     }
-    .tl-gift-envelope-text {
-        font-size: 1rem;
-    }
-}
-.tl-gift-letter-section {
-    transition: min-height 0.4s ease;
 }
