@@ -218,46 +218,105 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-card[data-gift-opened="true"] .tl-gift-open-btn { opacity: 0; pointer-events: none; display: none; }
 
 /* ────────────────────────────────────────────────────────────
-   CONTENT + SECTION RHYTHM
+   FULL-SCREEN PRESENTATION LAYOUT
    ──────────────────────────────────────────────────────────── */
-.tl-gift-content { display: none; }
+.tl-gift-content {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #0A080C; /* لون الخلفية الأساسي */
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.8s var(--tl-ease), visibility 0s 0.8s;
+    overflow: hidden;
+}
+
 .tl-gift-card[data-gift-opened="true"] .tl-gift-content {
-    display: block; animation: tlContentIn 1s var(--tl-ease-out) .2s both;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.8s var(--tl-ease), visibility 0s 0s;
 }
-@keyframes tlContentIn {
-    from { opacity: 0; transform: translateY(28px); filter: blur(6px); }
-    to   { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
+
+/* الأقسام (المشاهد) */
 .tl-gift-section {
-    margin: 6rem 0; /* Increased from 2.5rem */
-    padding: 0 clamp(1rem,4vw,2rem);
-    max-width: 900px; margin-inline: auto;
-    scroll-margin-top: 1.5rem;
-    position: relative;
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem);
+    margin: 0;
+    max-width: 100%;
+    overflow-y: auto; /* للسماح بالتمرير إذا كان المحتوى أطول من الشاشة */
+    overflow-x: hidden;
+
+    /* الحالة الافتراضية (مخفية) */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(50px) scale(0.95);
+    filter: blur(5px);
+    transition:
+        opacity 0.8s var(--tl-ease-out),
+        transform 0.8s var(--tl-ease-out),
+        filter 0.8s var(--tl-ease-out),
+        visibility 0s 0.8s;
 }
+
+/* القسم النشط حالياً */
+.tl-gift-section.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    transition:
+        opacity 0.8s var(--tl-ease-out),
+        transform 0.8s var(--tl-ease-out),
+        filter 0.8s var(--tl-ease-out),
+        visibility 0s 0s;
+}
+
+/* الأقسام السابقة والتالية (لمسة جمالية للحركة) */
+.tl-gift-section.is-prev {
+    transform: translateY(-50px) scale(0.95);
+}
+.tl-gift-section.is-next {
+    transform: translateY(50px) scale(0.95);
+}
+
+/* إزالة تأثيرات الظهور القديمة */
 .tl-gift-section.tl-gift-reveal {
-    opacity: 0; transform: translate3d(0,32px,0); filter: blur(4px);
-    transition: opacity .85s var(--tl-ease-out), transform .85s var(--tl-ease-out), filter .85s var(--tl-ease-out);
-    will-change: transform, opacity, filter;
+    opacity: 0;
+    transform: none;
+    filter: none;
 }
 .tl-gift-section.tl-gift-reveal.tl-gift-revealed {
-    opacity: 1; transform: translate3d(0,0,0); filter: blur(0);
+    opacity: 1;
+    transform: none;
+    filter: none;
 }
+
+/* تعديل المساحات داخل الأقسام لتناسب الشاشة الكاملة */
+.tl-gift-section--gallery {
+    padding: 0;
+    width: 100vw;
+    justify-content: center;
+}
+.tl-gift-letter-section {
+    padding: 2rem 1rem;
+    justify-content: center;
+}
+.tl-gift-videos-grid {
+    max-width: 900px;
+    width: 100%;
+}
+
+/* ملاحظة: .tl-gift-section--light غير مستخدمة في JS الحالي — تُركت للتوافق فقط */
 .tl-gift-section--light {
-    margin: 1.5rem 0;
     padding-top: clamp(2.5rem,6vw,4rem);
     padding-bottom: clamp(2.5rem,6vw,4rem);
 }
-.tl-gift-section--light::before {
-    content: ""; position: absolute;
-    top: 0; bottom: 0;
-    left: 50%; transform: translateX(-50%);
-    width: 100vw;
-    background: linear-gradient(180deg,var(--tl-ivory-band) 0%,var(--tl-ivory-soft) 100%);
-    z-index: -1;
-    border-top: 1px solid rgba(212,163,116,.18);
-    border-bottom: 1px solid rgba(212,163,116,.18);
-}
+
 .tl-gift-section-head {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 1.25rem;
@@ -271,8 +330,6 @@ body:has(.tl-gift-card) #lightbox img {
     color: var(--tl-rose-gold-deep);
     filter: drop-shadow(0 2px 8px rgba(212,163,116,.3));
 }
-.tl-gift-section--light .tl-gift-section-title { color: var(--tl-rose-gold-dark); }
-.tl-gift-section--light .tl-gift-section-title i { color: var(--tl-rose-gold-deep); }
 
 /* ────────────────────────────────────────────────────────────
    LETTER (legacy message card — kept for backwards compat)
@@ -334,10 +391,6 @@ body:has(.tl-gift-card) #lightbox img {
 /* ────────────────────────────────────────────────────────────
    GALLERY — Layered 3D Deck (3-Tier Hierarchy)
    ──────────────────────────────────────────────────────────── */
-.tl-gift-section--gallery {
-    width: 100vw; max-width: 100vw; padding: 0;
-    margin: 6rem 0; position: relative;
-}
 .tl-gift-carousel {
     position: relative; width: 100vw; overflow: hidden; padding: 1rem 0;
 }
@@ -1054,7 +1107,7 @@ body:has(.tl-gift-card) #lightbox img {
 }
 @media (max-width: 640px) {
     .tl-gift-carousel-track { padding: 0 calc(50vw - 38vw); }
-    .tl-gift-section { margin: 2rem 0; }
+    /* تمت إزالة margin: 2rem 0 من .tl-gift-section لأنها الآن absolute inset: 0 */
     .tl-gift-bgmusic { bottom: 18px; left: 18px; }
     .tl-gift-bgmusic-btn { width: 48px; height: 48px; }
     .tl-gift-bgmusic-vol { width: 100px; }
@@ -1067,7 +1120,6 @@ body:has(.tl-gift-card) #lightbox img {
     .tl-gift-video-controls { gap: 10px; }
 }
 @media (min-width: 900px) {
-    .tl-gift-section { padding: 0 clamp(1.5rem,4vw,2.5rem); }
     .tl-gift-flip-card { flex: 0 0 380px; }
     .tl-gift-carousel-track { padding: 0 calc(50vw - 190px); }
 }
@@ -1125,9 +1177,10 @@ body:has(.tl-gift-card) #lightbox img {
    SINGLE MUSIC PLAYER (Minimalist)
    ──────────────────────────────────────────────────────────── */
 .tl-gift-music-section {
-    margin: 6rem 0; /* Increased from 3rem */
+    padding: 2rem 1rem;
     display: flex;
     justify-content: center;
+    align-items: center;
 }
 
 .tl-gift-music-player {
@@ -1229,11 +1282,11 @@ body:has(.tl-gift-card) #lightbox img {
    💌 ROMANTIC ENVELOPE & LETTER (REWRITTEN)
    ════════════════════════════════════════════════════════════ */
 .tl-gift-letter-section {
-    margin: 6rem 0;
+    padding: 2rem 1rem;
     display: flex;
     justify-content: center;
+    align-items: center;
     perspective: 1200px;
-    padding: 0 1rem;
     transition: min-height 0.4s ease;
 }
 
@@ -1317,16 +1370,13 @@ body:has(.tl-gift-card) #lightbox img {
     /* =========================================
        التحكم بالعرض (Width):
        كلما قللت الرقم في left و right، زاد العرض.
-       حالياً 2% يعني أنها تترك هامش 2% يمين ويسار (عريضة جداً).
     ========================================= */
     left: 2%;
     right: 2%;
 
     /* =========================================
        التحكم بالطول (Height):
-       كلما قللت الرقم في top و bottom، زاد الطول.
-       استخدمنا calc(10% - 19px) لزيادة الطول بمقدار 1 سم (تقريباً 38 بكسل إجمالاً).
-       إذا أردت زيادة الطول أكثر، اجعل الرقم المطروح أكبر (مثلاً - 30px).
+       استخدمنا calc(10% - 19px) لزيادة الطول بمقدار 1 سم تقريباً.
     ========================================= */
     top: calc(10% - 19px);
     bottom: calc(10% - 19px);
