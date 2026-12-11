@@ -1412,7 +1412,57 @@ body:has(.tl-gift-card) #lightbox img {
     transform: translateY(0) scale(1);
     transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s 0s;
 }
+/* ────────────────────────────────────────────────────────────
+   CONTENT + SECTION RHYTHM
+   ──────────────────────────────────────────────────────────── */
+.tl-gift-content { display: none; }
+.tl-gift-card[data-gift-opened="true"] .tl-gift-content {
+    display: block; 
+    animation: tlContentIn 1s var(--tl-ease-out) 0.2s both;
+}
 
+@keyframes tlContentIn {
+    from { opacity: 0; transform: translateY(20px); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* الأقسام المترابطة مع مساحات واسعة */
+.tl-gift-section {
+    margin: 6rem auto; /* مسافات واسعة جداً بين الأقسام */
+    padding: 0 clamp(1rem, 4vw, 2rem);
+    max-width: 900px;
+    position: relative;
+}
+
+.tl-gift-section.tl-gift-reveal {
+    opacity: 0; 
+    transform: translateY(40px) scale(0.98); 
+    filter: blur(4px);
+    transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), 
+                transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1),
+                filter 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform, opacity, filter;
+}
+
+.tl-gift-section.tl-gift-reveal.tl-gift-revealed {
+    opacity: 1; 
+    transform: translateY(0) scale(1); 
+    filter: blur(0);
+}
+
+/* قسم المعرض */
+.tl-gift-section--gallery {
+    width: 100vw; max-width: 100vw; padding: 0;
+    margin: 6rem 0; position: relative;
+}
+
+/* قسم الرسالة */
+.tl-gift-letter-section {
+    margin: 4rem auto 8rem auto;
+    display: flex;
+    justify-content: center;
+    perspective: 1200px;
+}
 /* استجابة للهواتف */
 @media (max-width: 640px) {
     .tl-gift-envelope {
