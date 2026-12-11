@@ -12,6 +12,7 @@ import {
 
 import { decryptText } from "../../js/encryption.js";
 
+// ===== إدارة الصوت الموحدة (لمنع تشغيل مصدرين معاً) =====
 const audioManager = (() => {
     let bgEl = null;
     let bgWasPlaying = false;
@@ -22,22 +23,22 @@ const audioManager = (() => {
         registerBackground(el) { if (el) bgEl = el; },
         async playBackground() {
             if (!bgEl) return false;
-            try {
+            try { 
                 // إيقاف أي صوت أمامي يعمل حالياً
                 for (const f of foregrounds) { if (!f.paused) f.pause(); }
-                if (typeof bgEl.volume !== "number") bgEl.volume = 0.5;
-                await bgEl.play();
+                if (typeof bgEl.volume !== "number") bgEl.volume = 0.5; 
+                await bgEl.play(); 
                 bgUserPaused = false;
-                return true;
+                return true; 
             } catch { return false; }
         },
         toggleBackground() {
             if (!bgEl) return;
-            if (bgEl.paused) {
-                this.playBackground();
-            } else {
-                bgUserPaused = true;
-                bgEl.pause();
+            if (bgEl.paused) { 
+                this.playBackground(); 
+            } else { 
+                bgUserPaused = true; 
+                bgEl.pause(); 
             }
         },
         registerForeground(el) {
@@ -156,16 +157,13 @@ export async function render(card, cardId, key) {
     bgMusicUrl = (typeof card.bgMusicUrl === "string" && card.bgMusicUrl) ? card.bgMusicUrl : null;
     startEffect("hearts", typeInfo.color);
 
-    // تحميل خلفية الصفحة
     let bgImageUrl = null;
     if (card.backgroundImage && card.backgroundImage.url) {
         bgImageUrl = await loadEncryptedImage(card.backgroundImage, state.currentEncryptionKey).catch(() => null);
     }
 
-    // حقن الـ HTML
     dom.viewContainer.innerHTML = buildGiftHtml(card, messageText);
 
-    // تطبيق خلفية الصفحة
     if (bgImageUrl) {
         const cardEl = document.querySelector(".tl-gift-card");
         if (cardEl) {
@@ -231,14 +229,10 @@ function buildGiftHtml(card, message) {
         </div>
         ${bgMusicUrl ? buildBgMusicUi() : ""}
         ${buildVideoModal()}
-        ${buildMiniPlayer()}
         ${navItems.length > 1 ? buildSectionNav(navItems) : ""}
     </div>`;
 }
 
-/* ────────────────────────────────────────────────────────────
-   ✉️ Message — Envelope reveal
-   ──────────────────────────────────────────────────────────── */
 function buildMessage(message) {
     const isArabic = /[\u0600-\u06FF]/.test(message);
     const dir = isArabic ? 'rtl' : 'ltr';
@@ -254,49 +248,6 @@ function buildMessage(message) {
             </div>
         </div>
     </section>`;
-}
-
-function bindEnvelope() {
-    const section = document.getElementById('tl-gift-section-letter');
-    const envelope = document.getElementById('tlGiftEnvelope');
-    if (!envelope || !section) return;
-
-    // 1. فتح المظروف
-    const openEnvelope = () => {
-        if (envelope.dataset.envelopeOpened === 'true') return;
-        envelope.dataset.envelopeOpened = 'true';
-        envelope.classList.add('is-open');
-    };
-    envelope.addEventListener("click", openEnvelope);
-
-    // 2. إعادة الضبط عند التمرير بعيداً
-    const onTransitionEnd = (e) => {
-        if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
-            envelope.classList.remove('is-open');
-            envelope.dataset.envelopeOpened = 'false';
-        }
-    };
-    envelope.addEventListener("transitionend", onTransitionEnd);
-
-    // 3. مراقبة التمرير لتفعيل الاختفاء (Scroll Out)
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                envelope.classList.remove('tl-gift-letter-out');
-            } else {
-                envelope.classList.add('tl-gift-letter-out');
-            }
-        });
-    }, { threshold: 0.15 });
-
-    observer.observe(section);
-
-    // التنظيف
-    cleanupFns.push(() => {
-        envelope.removeEventListener("click", openEnvelope);
-        envelope.removeEventListener("transitionend", onTransitionEnd);
-        observer.disconnect();
-    });
 }
 
 function buildGallery() {
@@ -351,7 +302,7 @@ function buildVideos() {
 }
 
 function buildMusicPlayerHtml() {
-    const track = audioTracks[0]; // نأخذ الأغنية الأولى فقط
+    const track = audioTracks[0];
     if (!track) return "";
 
     const message = track.message || "";
@@ -391,16 +342,13 @@ function buildVideoModal() {
     <div class="tl-gift-video-modal" id="tlGiftVideoModal" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="tl-gift-cinematic-frame" id="tlGiftCinematicFrame">
             <video id="tlGiftVideoEl" playsinline webkit-playsinline preload="metadata"></video>
-
             <div class="tl-gift-video-ui">
                 <div class="tl-gift-video-top-bar">
                     <button type="button" class="tl-gift-video-close" id="tlGiftVideoClose" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-
                 <div class="tl-gift-video-center">
                     <button type="button" class="tl-gift-video-big-play" id="tlGiftVideoBigPlay" aria-label="تشغيل"><i class="fa-solid fa-play"></i></button>
                 </div>
-
                 <div class="tl-gift-video-bottom-bar">
                     <div class="tl-gift-video-progress" id="tlGiftVideoProgress">
                         <div class="tl-gift-video-progress-fill" id="tlGiftVideoProgressFill"></div>
@@ -421,19 +369,6 @@ function buildVideoModal() {
     </div>`;
 }
 
-function buildMiniPlayer() {
-    return `
-    <div class="tl-gift-mini-player" id="tlGiftMiniPlayer" aria-hidden="true">
-        <button type="button" class="tl-gift-mini-toggle" id="tlGiftMiniToggle" aria-label="تشغيل/إيقاف">
-            <i class="fa-solid fa-play"></i>
-        </button>
-        <div class="tl-gift-mini-info">
-            <span class="tl-gift-mini-title" id="tlGiftMiniTitle"></span>
-            <div class="tl-gift-mini-progress"><div class="tl-gift-mini-fill" id="tlGiftMiniFill"></div></div>
-        </div>
-    </div>`;
-}
-
 function buildSectionNav(items) {
     return `
     <nav class="tl-gift-section-nav" id="tlGiftSectionNav" aria-label="التنقل بين الأقسام">
@@ -445,9 +380,6 @@ function buildSectionNav(items) {
     </nav>`;
 }
 
-/* ────────────────────────────────────────────────────────────
-   Gift reveal
-   ──────────────────────────────────────────────────────────── */
 function bindOpenExperience() {
     const box = document.getElementById("tlGiftBox");
     const cardEl = document.querySelector(".tl-gift-card");
@@ -457,21 +389,25 @@ function bindOpenExperience() {
     const openGift = async () => {
         if (opened) return;
         opened = true;
-
+        
         cardEl.dataset.giftOpened = "true";
         content.setAttribute("aria-hidden", "false");
 
         if (!reduceMotion()) spawnHeartsBurst();
         await tryStartBgMusic();
 
-        // الانتقال المباشر للرسالة
         setTimeout(() => {
-            window.dispatchEvent(new CustomEvent("tl-go-to-section", { detail: { index: 0 } }));
+            const firstSection = content.querySelector(".tl-gift-section");
+            if (firstSection) {
+                firstSection.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+            }
         }, 600);
     };
 
     box.addEventListener("click", openGift);
-    cleanupFns.push(() => box.removeEventListener("click", openGift));
+    cleanupFns.push(() => {
+        box.removeEventListener("click", openGift);
+    });
 }
 
 function spawnHeartsBurst() {
@@ -491,9 +427,6 @@ function spawnHeartsBurst() {
     }
 }
 
-/* ────────────────────────────────────────────────────────────
-   Background music
-   ──────────────────────────────────────────────────────────── */
 async function tryStartBgMusic() {
     if (!bgMusicUrl) return;
     const audio = document.getElementById("tlGiftBgAudio");
@@ -549,9 +482,6 @@ function updateBgMusicUi(isPlaying) {
     toggle?.setAttribute("aria-pressed", isPlaying ? "true" : "false");
 }
 
-/* ────────────────────────────────────────────────────────────
-   Gallery
-   ──────────────────────────────────────────────────────────── */
 function bindGallery() {
     if (!giftImages.length) return;
     const cards = document.querySelectorAll(".tl-gift-flip-card");
@@ -584,7 +514,6 @@ function bindGallery() {
     cards.forEach((card, i) => {
         const onTap = (e) => {
             if (Date.now() < carouselSuppressClickUntil) return;
-
             if (i !== activeIndex) return;
 
             const hasCaption = giftImageCaptions[i] && giftImageCaptions[i].trim().length > 0;
@@ -624,6 +553,7 @@ function bindGallery() {
     viewport.addEventListener("scroll", onScroll, { passive: true });
     cleanupFns.push(() => viewport.removeEventListener("scroll", onScroll));
 
+    // تقليل حساسية السحب (rootMargin أضيق)
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
@@ -633,7 +563,7 @@ function bindGallery() {
                 }
             }
         });
-    }, { root: viewport, rootMargin: "0px -45% 0px -45%", threshold: 0 }); // Tightened rootMargin
+    }, { root: viewport, rootMargin: "0px -45% 0px -45%", threshold: 0 });
 
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
@@ -641,9 +571,45 @@ function bindGallery() {
     updateActiveState(0);
 }
 
-/* ────────────────────────────────────────────────────────────
-   Videos — Cinematic Player
-   ──────────────────────────────────────────────────────────── */
+function bindEnvelope() {
+    const section = document.getElementById('tl-gift-section-letter');
+    const envelope = document.getElementById('tlGiftEnvelope');
+    if (!envelope || !section) return;
+
+    const openEnvelope = () => {
+        if (envelope.dataset.envelopeOpened === 'true') return;
+        envelope.dataset.envelopeOpened = 'true';
+        envelope.classList.add('is-open');
+    };
+    envelope.addEventListener("click", openEnvelope);
+
+    const onTransitionEnd = (e) => {
+        if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
+            envelope.classList.remove('is-open');
+            envelope.dataset.envelopeOpened = 'false';
+        }
+    };
+    envelope.addEventListener("transitionend", onTransitionEnd);
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                envelope.classList.remove('tl-gift-letter-out');
+            } else {
+                envelope.classList.add('tl-gift-letter-out');
+            }
+        });
+    }, { threshold: 0.15 });
+
+    observer.observe(section);
+
+    cleanupFns.push(() => {
+        envelope.removeEventListener("click", openEnvelope);
+        envelope.removeEventListener("transitionend", onTransitionEnd);
+        observer.disconnect();
+    });
+}
+
 function bindVideos() {
     if (!giftVideos.length) return;
     const modal = document.getElementById("tlGiftVideoModal");
@@ -846,9 +812,6 @@ function bindVideos() {
     });
 }
 
-/* ────────────────────────────────────────────────────────────
-   Music player (single track)
-   ──────────────────────────────────────────────────────────── */
 function bindMusicPlayer() {
     const audio = document.getElementById("tlGiftAudioEl");
     const btn = document.getElementById("tlGiftMusicBtn");
@@ -892,120 +855,47 @@ function bindMusicPlayer() {
     });
 }
 
-/* ────────────────────────────────────────────────────────────
-   Section navigation
-   ──────────────────────────────────────────────────────────── */
 function bindSectionNav() {
     const nav = document.getElementById("tlGiftSectionNav");
     if (!nav) return;
-    const dots = Array.from(nav.querySelectorAll(".tl-gift-nav-dot"));
+    const dots = nav.querySelectorAll(".tl-gift-nav-dot");
     if (!dots.length) return;
+    const sections = Array.from(dots).map(d => document.getElementById(d.dataset.target)).filter(Boolean);
+    if (!sections.length) return;
 
-    const getSectionForDot = (dot) => {
-        const id = dot.dataset.target;
-        return id ? document.getElementById(id) : null;
-    };
-
-    // 1. عند الضغط على نقطة → انتقل للقسم المقابل
     const onClick = (e) => {
         const btn = e.target.closest(".tl-gift-nav-dot");
         if (!btn) return;
-        const targetSection = getSectionForDot(btn);
-        if (targetSection) {
-            targetSection.scrollIntoView({
-                behavior: reduceMotion() ? "auto" : "smooth",
-                block: "start"
-            });
-        }
+        const target = document.getElementById(btn.dataset.target);
+        if (target) target.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
     };
     nav.addEventListener("click", onClick);
+    cleanupFns.push(() => nav.removeEventListener("click", onClick));
 
-    // 2. مراقبة التمرير لتحديث النقطة النشطة
-    let dotObserver = null;
-    if (typeof IntersectionObserver !== "undefined") {
-        dotObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    dots.forEach(dot => {
-                        const section = getSectionForDot(dot);
-                        dot.classList.toggle("is-active", section === entry.target);
-                    });
-                }
-            });
-        }, {
-            // شريط رفيع في منتصف الشاشة لاختيار القسم "النشط"
-            rootMargin: "-45% 0px -45% 0px",
-            threshold: 0
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const id = entry.target.id;
+            dots.forEach(d => d.classList.toggle("is-active", d.dataset.target === id));
         });
-
-        dots.forEach(dot => {
-            const section = getSectionForDot(dot);
-            if (section) dotObserver.observe(section);
-        });
-    }
-
-    cleanupFns.push(() => {
-        nav.removeEventListener("click", onClick);
-        dotObserver?.disconnect();
-    });
+    }, { rootMargin: "-45% 0px -45% 0px", threshold: 0 });
+    sections.forEach(s => observer.observe(s));
+    cleanupFns.push(() => observer.disconnect());
 }
 
-function bindOpenExperience() {
-    const box = document.getElementById("tlGiftBox");
-    const cardEl = document.querySelector(".tl-gift-card");
-    const content = document.getElementById("tlGiftContent");
-    if (!box || !cardEl || !content) return;
-
-    const openGift = async () => {
-        if (opened) return;
-        opened = true;
-
-        cardEl.dataset.giftOpened = "true";
-        content.setAttribute("aria-hidden", "false");
-
-        if (!reduceMotion()) spawnHeartsBurst();
-        await tryStartBgMusic();
-
-        // الانتقال السلس لقسم الرسالة باستخدام التمرير الطبيعي
-        setTimeout(() => {
-            const firstSection = content.querySelector(".tl-gift-section");
-            if (firstSection) {
-                firstSection.scrollIntoView({
-                    behavior: reduceMotion() ? "auto" : "smooth",
-                    block: "center"
-                });
-            }
-        }, 600);
-    };
-
-    box.addEventListener("click", openGift);
-    cleanupFns.push(() => {
-        box.removeEventListener("click", openGift);
-    });
-}
-
-/* ────────────────────────────────────────────────────────────
-   Scroll reveals (legacy — kept for backwards compat)
-   ──────────────────────────────────────────────────────────── */
 function setupScrollReveal() {
-    // إذا كان المستخدم يفضل تقليل الحركة، أظهر كل شيء فوراً
     if (reduceMotion() || typeof IntersectionObserver === "undefined") {
         document.querySelectorAll(".tl-gift-section").forEach(s => s.classList.add("tl-gift-revealed"));
         return;
     }
-
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 entry.target.classList.add("tl-gift-revealed");
-                observer.unobserve(entry.target); // إلغاء المراقبة بعد الظهور
+                observer.unobserve(entry.target);
             }
         });
-    }, {
-        threshold: 0.1, // يبدأ التأثير عندما يظهر 10% من القسم
-        rootMargin: "0px 0px -50px 0px"
-    });
-
+    }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
     document.querySelectorAll(".tl-gift-section").forEach(s => observer.observe(s));
     cleanupFns.push(() => observer.disconnect());
 }
