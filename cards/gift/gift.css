@@ -229,7 +229,7 @@ body:has(.tl-gift-card) #lightbox img {
     to   { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 .tl-gift-section {
-    margin: 2.5rem 0;
+    margin: 6rem 0; /* Increased from 2.5rem */
     padding: 0 clamp(1rem,4vw,2rem);
     max-width: 900px; margin-inline: auto;
     scroll-margin-top: 1.5rem;
@@ -332,11 +332,11 @@ body:has(.tl-gift-card) #lightbox img {
 }
 
 /* ────────────────────────────────────────────────────────────
-   GALLERY — Layered 3D Deck
+   GALLERY — Layered 3D Deck (3-Tier Hierarchy)
    ──────────────────────────────────────────────────────────── */
 .tl-gift-section--gallery {
     width: 100vw; max-width: 100vw; padding: 0;
-    margin: 2.5rem 0; position: relative;
+    margin: 6rem 0; position: relative;
 }
 .tl-gift-carousel {
     position: relative; width: 100vw; overflow: hidden; padding: 1rem 0;
@@ -360,6 +360,7 @@ body:has(.tl-gift-card) #lightbox img {
     direction: ltr;
 }
 
+/* Farthest Cards (Default) - Smallest & hidden */
 .tl-gift-flip-card {
     position: relative;
     flex: 0 0 76vw;
@@ -367,10 +368,18 @@ body:has(.tl-gift-card) #lightbox img {
     aspect-ratio: 3 / 4;
     border-radius: 20px;
     scroll-snap-align: center;
+    scroll-snap-stop: always; /* Prevents skipping multiple images */
     direction: rtl;
     cursor: pointer;
     outline: none;
     perspective: 1600px;
+
+    /* Level 3: Smallest */
+    transform: scale(0.6);
+    opacity: 0;
+    filter: blur(4px);
+    pointer-events: none;
+    z-index: 1;
     transition:
         transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
         opacity 0.65s ease,
@@ -378,23 +387,24 @@ body:has(.tl-gift-card) #lightbox img {
         z-index 0s linear 0.3s;
 }
 
-.tl-gift-flip-card.is-prev {
+/* Adjacent Cards (Prev/Next) - Smaller */
+.tl-gift-flip-card.is-prev,
+.tl-gift-flip-card.is-next {
     transform: scale(0.82) translateX(32%);
     opacity: 0.45;
     filter: blur(2px) brightness(0.6);
-    z-index: 1;
+    pointer-events: auto;
+    z-index: 2;
 }
-.tl-gift-flip-card.is-next {
-    transform: scale(0.82) translateX(-32%);
-    opacity: 0.45;
-    filter: blur(2px) brightness(0.6);
-    z-index: 1;
-}
+.tl-gift-flip-card.is-prev { transform: scale(0.82) translateX(32%); }
+.tl-gift-flip-card.is-next { transform: scale(0.82) translateX(-32%); }
 
+/* Active Center Card - Largest */
 .tl-gift-flip-card.is-active {
     transform: scale(1) translateX(0);
     opacity: 1;
     filter: blur(0) brightness(1);
+    pointer-events: auto;
     z-index: 3;
     transition:
         transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -1115,7 +1125,7 @@ body:has(.tl-gift-card) #lightbox img {
    SINGLE MUSIC PLAYER (Minimalist)
    ──────────────────────────────────────────────────────────── */
 .tl-gift-music-section {
-    margin: 3rem 0;
+    margin: 6rem 0; /* Increased from 3rem */
     display: flex;
     justify-content: center;
 }
@@ -1219,7 +1229,7 @@ body:has(.tl-gift-card) #lightbox img {
    💌 ROMANTIC ENVELOPE & LETTER (REWRITTEN)
    ════════════════════════════════════════════════════════════ */
 .tl-gift-letter-section {
-    margin: 4rem 0 6rem 0; /* مساحة أمان في الأسفل */
+    margin: 6rem 0;
     display: flex;
     justify-content: center;
     perspective: 1200px;
@@ -1273,7 +1283,7 @@ body:has(.tl-gift-card) #lightbox img {
 
 .tl-gift-envelope-heart {
     position: absolute;
-    top: 45%;
+    top: 60%; /* Moved down to the tip of the flap */
     left: 50%;
     transform: translate(-50%, -50%);
     font-size: 3rem;
@@ -1286,7 +1296,7 @@ body:has(.tl-gift-card) #lightbox img {
 
 .tl-gift-envelope-text {
     position: absolute;
-    bottom: 15%;
+    bottom: 12%; /* Kept balanced below the heart */
     left: 0;
     width: 100%;
     text-align: center;
@@ -1301,12 +1311,9 @@ body:has(.tl-gift-card) #lightbox img {
 /* ────────────────────────────────────────────────────────────
    الرسالة (محصورة داخل المظروف)
    ──────────────────────────────────────────────────────────── */
-/* ────────────────────────────────────────────────────────────
-   الرسالة (محصورة داخل المظروف)
-   ──────────────────────────────────────────────────────────── */
 .tl-gift-letter {
     position: absolute;
-    
+
     /* =========================================
        التحكم بالعرض (Width):
        كلما قللت الرقم في left و right، زاد العرض.
@@ -1314,7 +1321,7 @@ body:has(.tl-gift-card) #lightbox img {
     ========================================= */
     left: 2%;
     right: 2%;
-    
+
     /* =========================================
        التحكم بالطول (Height):
        كلما قللت الرقم في top و bottom، زاد الطول.
@@ -1323,26 +1330,26 @@ body:has(.tl-gift-card) #lightbox img {
     ========================================= */
     top: calc(10% - 19px);
     bottom: calc(10% - 19px);
-    
+
     background: #fdf8f0;
     border-radius: 6px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.2);
     border: 1px solid #e8d5b5;
-    
+
     /* الحالة الابتدائية */
     opacity: 0;
     visibility: hidden;
     transform: translateY(20px) scale(0.95);
     transition: opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s, visibility 0s 0.8s;
     z-index: 2;
-    
+
     /* ترتيب المحتوى الداخلي */
     display: flex;
     flex-direction: column;
     overflow: hidden; /* لمنع أي تمدد خارج المظروف */
-    
+
     /* الزخارف */
-    background-image: 
+    background-image:
         radial-gradient(circle at 10% 10%, rgba(200,50,50,0.08) 2px, transparent 3px),
         radial-gradient(circle at 90% 90%, rgba(200,50,50,0.08) 2px, transparent 3px);
     background-size: 80px 80px;
@@ -1357,12 +1364,11 @@ body:has(.tl-gift-card) #lightbox img {
     color: #3d2c33;
     white-space: pre-wrap;
     word-break: break-word;
-    
+
     /* هذا يجعل النص يملأ الطول، وإذا زاد يظهر Scroll داخلي */
     flex: 1;
     overflow-y: auto;
 }
-
 
 /* تخصيص شكل شريط التمرير ليكون أنيقاً */
 .tl-gift-letter-content::-webkit-scrollbar {
@@ -1403,7 +1409,7 @@ body:has(.tl-gift-card) #lightbox img {
 
 /* استجابة للهواتف */
 @media (max-width: 640px) {
-   .tl-gift-envelope {
+    .tl-gift-envelope {
         aspect-ratio: 1.3; /* شكل المظروف على الهاتف */
     }
     .tl-gift-letter {
