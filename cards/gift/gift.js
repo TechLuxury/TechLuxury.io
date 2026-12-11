@@ -181,7 +181,6 @@ export async function render(card, cardId, key) {
     bindVideos();
     bindMusicPlayer();
     bindSectionNav();
-    bindFullScreenNavigation(); // الدالة الجديدة للتنقل
     setupScrollReveal();
 
     document.title = card.title || "🎁 هدية خاصة";
@@ -258,9 +257,11 @@ function buildMessage(message) {
 }
 
 function bindEnvelope() {
+    const section = document.getElementById('tl-gift-section-letter');
     const envelope = document.getElementById('tlGiftEnvelope');
-    if (!envelope) return;
+    if (!envelope || !section) return;
 
+    // 1. فتح المظروف
     const openEnvelope = () => {
         if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
@@ -268,17 +269,33 @@ function bindEnvelope() {
     };
     envelope.addEventListener("click", openEnvelope);
 
-    // دالة إعادة الضبط عند مغادرة القسم
-    window.tlResetEnvelope = () => {
-        if (envelope.dataset.envelopeOpened === 'true') {
+    // 2. إعادة الضبط عند التمرير بعيداً
+    const onTransitionEnd = (e) => {
+        if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
             envelope.classList.remove('is-open');
             envelope.dataset.envelopeOpened = 'false';
         }
     };
+    envelope.addEventListener("transitionend", onTransitionEnd);
 
+    // 3. مراقبة التمرير لتفعيل الاختفاء (Scroll Out)
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                envelope.classList.remove('tl-gift-letter-out');
+            } else {
+                envelope.classList.add('tl-gift-letter-out');
+            }
+        });
+    }, { threshold: 0.15 });
+
+    observer.observe(section);
+
+    // التنظيف
     cleanupFns.push(() => {
         envelope.removeEventListener("click", openEnvelope);
-        window.tlResetEnvelope = null;
+        envelope.removeEventListener("transitionend", onTransitionEnd);
+        observer.disconnect();
     });
 }
 
@@ -881,167 +898,114 @@ function bindMusicPlayer() {
 function bindSectionNav() {
     const nav = document.getElementById("tlGiftSectionNav");
     if (!nav) return;
-    const dots = nav.querySelectorAll(".tl-gift-nav-dot");
+    const dots = Array.from(nav.querySelectorAll(".tl-gift-nav-dot"));
     if (!dots.length) return;
 
+    const getSectionForDot = (dot) => {
+        const id = dot.dataset.target;
+        return id ? document.getElementById(id) : null;
+    };
+
+    // 1. عند الضغط على نقطة → انتقل للقسم المقابل
     const onClick = (e) => {
         const btn = e.target.closest(".tl-gift-nav-dot");
         if (!btn) return;
-        const index = Array.from(dots).indexOf(btn);
-        window.dispatchEvent(new CustomEvent("tl-go-to-section", { detail: { index } }));
+        const targetSection = getSectionForDot(btn);
+        if (targetSection) {
+            targetSection.scrollIntoView({
+                behavior: reduceMotion() ? "auto" : "smooth",
+                block: "start"
+            });
+        }
     };
-
     nav.addEventListener("click", onClick);
-    cleanupFns.push(() => nav.removeEventListener("click", onClick));
-}
 
-/* ────────────────────────────────────────────────────────────
-   Full-Screen Navigation (wheel + touch + dots)
-   ──────────────────────────────────────────────────────────── */
-function bindFullScreenNavigation() {
-    const sections = Array.from(document.querySelectorAll(".tl-gift-section"));
-    if (sections.length === 0) return;
-
-    let currentIndex = 0;
-    let isTransitioning = false;
-
-    const goToSection = (index) => {
-        if (index < 0 || index >= sections.length || isTransitioning || index === currentIndex) return;
-
-        isTransitioning = true;
-        const prevIndex = currentIndex;
-        currentIndex = index;
-
-        if (sections[prevIndex]?.id === "tl-gift-section-letter" && window.tlResetEnvelope) {
-            window.tlResetEnvelope();
-        }
-
-        const videoModal = document.getElementById("tlGiftVideoModal");
-        if (videoModal && videoModal.classList.contains("tl-gift-active")) {
-            document.getElementById("tlGiftVideoClose")?.click();
-        }
-
-        sections.forEach((sec, i) => {
-            sec.classList.remove("is-active", "is-prev", "is-next");
-            if (i === index) {
-                sec.classList.add("is-active");
-                sec.scrollTop = 0;
-            } else if (i < index) {
-                sec.classList.add("is-prev");
-            } else {
-                sec.classList.add("is-next");
-            }
+    // 2. مراقبة التمرير لتحديث النقطة النشطة
+    let dotObserver = null;
+    if (typeof IntersectionObserver !== "undefined") {
+        dotObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    dots.forEach(dot => {
+                        const section = getSectionForDot(dot);
+                        dot.classList.toggle("is-active", section === entry.target);
+                    });
+                }
+            });
+        }, {
+            // شريط رفيع في منتصف الشاشة لاختيار القسم "النشط"
+            rootMargin: "-45% 0px -45% 0px",
+            threshold: 0
         });
 
-        document.querySelectorAll(".tl-gift-nav-dot").forEach((dot, i) => {
-            dot.classList.toggle("is-active", i === index);
+        dots.forEach(dot => {
+            const section = getSectionForDot(dot);
+            if (section) dotObserver.observe(section);
         });
-
-        setTimeout(() => { isTransitioning = false; }, 850);
-    };
-
-    window.addEventListener("tl-go-to-section", (e) => goToSection(e.detail.index));
-
-    // --- Desktop Wheel ---
-    const onWheel = (e) => {
-        if (isTransitioning) return;
-        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
-
-        const activeSection = sections[currentIndex];
-        const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
-
-        if (isScrollable) {
-            const isAtBottom = activeSection.scrollTop + activeSection.clientHeight >= activeSection.scrollHeight - 10;
-            const isAtTop = activeSection.scrollTop <= 10;
-            if ((e.deltaY > 0 && !isAtBottom) || (e.deltaY < 0 && !isAtTop)) return;
-        }
-
-        e.preventDefault();
-        if (e.deltaY > 30) goToSection(currentIndex + 1);
-        else if (e.deltaY < -30) goToSection(currentIndex - 1);
-    };
-
-    // --- Mobile Touch ---
-    let touchStartY = 0;
-    let touchStartX = 0;
-
-    const onTouchStart = (e) => {
-        touchStartY = e.touches[0].clientY;
-        touchStartX = e.touches[0].clientX;
-    };
-
-    const onTouchMove = (e) => {
-        if (isTransitioning) {
-            e.preventDefault();
-            return;
-        }
-        // تجاهل السحب داخل العناصر التفاعلية
-        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
-
-        const deltaY = touchStartY - e.touches[0].clientY;
-        const deltaX = touchStartX - e.touches[0].clientX;
-
-        // إذا كانت الحركة عمودية ومقصودة، امنع تمرير الشاشة الافتراضي
-        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 20) {
-            e.preventDefault();
-        }
-    };
-
-    const onTouchEnd = (e) => {
-        if (isTransitioning) return;
-        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
-
-        const deltaY = touchStartY - e.changedTouches[0].clientY;
-        const deltaX = touchStartX - e.changedTouches[0].clientX;
-
-        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 60) {
-            const activeSection = sections[currentIndex];
-            const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
-
-            if (isScrollable) {
-                const isAtBottom = activeSection.scrollTop + activeSection.clientHeight >= activeSection.scrollHeight - 10;
-                const isAtTop = activeSection.scrollTop <= 10;
-                if ((deltaY > 0 && !isAtBottom) || (deltaY < 0 && !isAtTop)) return;
-            }
-
-            if (deltaY > 0) goToSection(currentIndex + 1); // سحب لأعلى = القسم التالي
-            else goToSection(currentIndex - 1); // سحب لأسفل = القسم السابق
-        }
-    };
-
-    const contentEl = document.getElementById("tlGiftContent");
-    contentEl.addEventListener("wheel", onWheel, { passive: false });
-    contentEl.addEventListener("touchstart", onTouchStart, { passive: true });
-    contentEl.addEventListener("touchmove", onTouchMove, { passive: false });
-    contentEl.addEventListener("touchend", onTouchEnd, { passive: true });
+    }
 
     cleanupFns.push(() => {
-        contentEl.removeEventListener("wheel", onWheel);
-        contentEl.removeEventListener("touchstart", onTouchStart);
-        contentEl.removeEventListener("touchmove", onTouchMove);
-        contentEl.removeEventListener("touchend", onTouchEnd);
-        window.removeEventListener("tl-go-to-section", goToSection);
+        nav.removeEventListener("click", onClick);
+        dotObserver?.disconnect();
     });
+}
 
-    goToSection(0);
+function bindOpenExperience() {
+    const box = document.getElementById("tlGiftBox");
+    const cardEl = document.querySelector(".tl-gift-card");
+    const content = document.getElementById("tlGiftContent");
+    if (!box || !cardEl || !content) return;
+
+    const openGift = async () => {
+        if (opened) return;
+        opened = true;
+
+        cardEl.dataset.giftOpened = "true";
+        content.setAttribute("aria-hidden", "false");
+
+        if (!reduceMotion()) spawnHeartsBurst();
+        await tryStartBgMusic();
+
+        // الانتقال السلس لقسم الرسالة باستخدام التمرير الطبيعي
+        setTimeout(() => {
+            const firstSection = content.querySelector(".tl-gift-section");
+            if (firstSection) {
+                firstSection.scrollIntoView({
+                    behavior: reduceMotion() ? "auto" : "smooth",
+                    block: "center"
+                });
+            }
+        }, 600);
+    };
+
+    box.addEventListener("click", openGift);
+    cleanupFns.push(() => {
+        box.removeEventListener("click", openGift);
+    });
 }
 
 /* ────────────────────────────────────────────────────────────
    Scroll reveals (legacy — kept for backwards compat)
    ──────────────────────────────────────────────────────────── */
 function setupScrollReveal() {
+    // إذا كان المستخدم يفضل تقليل الحركة، أظهر كل شيء فوراً
     if (reduceMotion() || typeof IntersectionObserver === "undefined") {
         document.querySelectorAll(".tl-gift-section").forEach(s => s.classList.add("tl-gift-revealed"));
         return;
     }
+
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 entry.target.classList.add("tl-gift-revealed");
-                observer.unobserve(entry.target);
+                observer.unobserve(entry.target); // إلغاء المراقبة بعد الظهور
             }
         });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    }, {
+        threshold: 0.1, // يبدأ التأثير عندما يظهر 10% من القسم
+        rootMargin: "0px 0px -50px 0px"
+    });
+
     document.querySelectorAll(".tl-gift-section").forEach(s => observer.observe(s));
     cleanupFns.push(() => observer.disconnect());
 }
