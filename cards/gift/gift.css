@@ -218,17 +218,19 @@ body:has(.tl-gift-card) #lightbox img {
 .tl-gift-card[data-gift-opened="true"] .tl-gift-open-btn { opacity: 0; pointer-events: none; display: none; }
 
 /* ────────────────────────────────────────────────────────────
-   FULL-SCREEN PRESENTATION LAYOUT
+   FULL-SCREEN PRESENTATION LAYOUT (FIXED)
    ──────────────────────────────────────────────────────────── */
 .tl-gift-content {
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: #0A080C; /* لون الخلفية الأساسي */
+    background: #0A080C;
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.8s var(--tl-ease), visibility 0s 0.8s;
     overflow: hidden;
+    /* منع السحب الافتراضي للمتصفح للسماح بانتقالات السحب */
+    touch-action: none;
 }
 
 .tl-gift-card[data-gift-opened="true"] .tl-gift-content {
@@ -248,18 +250,17 @@ body:has(.tl-gift-card) #lightbox img {
     padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem);
     margin: 0;
     max-width: 100%;
-    overflow-y: auto; /* للسماح بالتمرير إذا كان المحتوى أطول من الشاشة */
+    /* السماح بالتمرير الداخلي إذا كان المحتوى طويلاً */
+    overflow-y: auto;
     overflow-x: hidden;
 
-    /* الحالة الافتراضية (مخفية) */
+    /* الحالة الابتدائية (مخفية) */
     opacity: 0;
     visibility: hidden;
-    transform: translateY(50px) scale(0.95);
-    filter: blur(5px);
+    transform: translateY(30px) scale(0.98);
     transition:
         opacity 0.8s var(--tl-ease-out),
         transform 0.8s var(--tl-ease-out),
-        filter 0.8s var(--tl-ease-out),
         visibility 0s 0.8s;
 }
 
@@ -268,23 +269,21 @@ body:has(.tl-gift-card) #lightbox img {
     opacity: 1;
     visibility: visible;
     transform: translateY(0) scale(1);
-    filter: blur(0);
     transition:
         opacity 0.8s var(--tl-ease-out),
         transform 0.8s var(--tl-ease-out),
-        filter 0.8s var(--tl-ease-out),
         visibility 0s 0s;
 }
 
-/* الأقسام السابقة والتالية (لمسة جمالية للحركة) */
+/* الأقسام السابقة والتالية (اتجاه الحركة) */
 .tl-gift-section.is-prev {
-    transform: translateY(-50px) scale(0.95);
+    transform: translateY(-30px) scale(0.98);
 }
 .tl-gift-section.is-next {
-    transform: translateY(50px) scale(0.95);
+    transform: translateY(30px) scale(0.98);
 }
 
-/* إزالة تأثيرات الظهور القديمة */
+/* إزالة تأثيرات الظهور القديمة (لتجنب التداخل) */
 .tl-gift-section.tl-gift-reveal {
     opacity: 0;
     transform: none;
@@ -296,14 +295,21 @@ body:has(.tl-gift-card) #lightbox img {
     filter: none;
 }
 
+/* إصلاح المظروف لضمان ظهوره */
+.tl-gift-letter-section {
+    padding: 2rem 1rem;
+    justify-content: center;
+}
+
+/* السماح بالسحب الأفقي داخل المعرض فقط */
+.tl-gift-carousel-viewport {
+    touch-action: pan-x;
+}
+
 /* تعديل المساحات داخل الأقسام لتناسب الشاشة الكاملة */
 .tl-gift-section--gallery {
     padding: 0;
     width: 100vw;
-    justify-content: center;
-}
-.tl-gift-letter-section {
-    padding: 2rem 1rem;
     justify-content: center;
 }
 .tl-gift-videos-grid {
