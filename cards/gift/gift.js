@@ -172,6 +172,7 @@ export async function render(card, cardId, key) {
     bindVideos();
     bindMusicPlayer();
     bindSectionNav();
+    bindFullScreenNavigation(); // الدالة الجديدة للتنقل
     setupScrollReveal();
 
     document.title = card.title || "🎁 هدية خاصة";
@@ -193,7 +194,6 @@ function buildGiftHtml(card, message) {
     if (giftImages.length) navItems.push({ id: "tl-gift-section-gallery", label: "الصور" });
     if (giftVideos.length) navItems.push({ id: "tl-gift-section-videos", label: "الفيديوهات" });
     if (audioTracks.length) navItems.push({ id: "tl-gift-section-audio", label: "الموسيقى" });
-    // Removed footer from nav
 
     return `
     <div class="tl-gift-card" data-gift-opened="false">
@@ -249,45 +249,27 @@ function buildMessage(message) {
 }
 
 function bindEnvelope() {
-    const section = document.getElementById('tl-gift-section-letter');
     const envelope = document.getElementById('tlGiftEnvelope');
-    if (!envelope || !section) return;
+    if (!envelope) return;
 
-    // 1. فتح المظروف
     const openEnvelope = () => {
         if (envelope.dataset.envelopeOpened === 'true') return;
         envelope.dataset.envelopeOpened = 'true';
         envelope.classList.add('is-open');
     };
-    envelope.addEventListener('click', openEnvelope);
+    envelope.addEventListener("click", openEnvelope);
 
-    // 2. إعادة الضبط عند التمرير
-    const onTransitionEnd = (e) => {
-        if (e.propertyName === 'opacity' && envelope.classList.contains('tl-gift-letter-out')) {
+    // دالة إعادة الضبط التي سيتم استدعاؤها عند مغادرة القسم
+    window.tlResetEnvelope = () => {
+        if (envelope.dataset.envelopeOpened === 'true') {
             envelope.classList.remove('is-open');
             envelope.dataset.envelopeOpened = 'false';
         }
     };
-    envelope.addEventListener('transitionend', onTransitionEnd);
 
-    // 3. مراقبة التمرير
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                envelope.classList.remove('tl-gift-letter-out');
-            } else {
-                envelope.classList.add('tl-gift-letter-out');
-            }
-        });
-    }, { threshold: 0.15 });
-
-    observer.observe(section);
-
-    // التنظيف
     cleanupFns.push(() => {
-        envelope.removeEventListener('click', openEnvelope);
-        envelope.removeEventListener('transitionend', onTransitionEnd);
-        observer.disconnect();
+        envelope.removeEventListener("click", openEnvelope);
+        window.tlResetEnvelope = null;
     });
 }
 
@@ -449,31 +431,20 @@ function bindOpenExperience() {
     const openGift = async () => {
         if (opened) return;
         opened = true;
+
         cardEl.dataset.giftOpened = "true";
         content.setAttribute("aria-hidden", "false");
 
         if (!reduceMotion()) spawnHeartsBurst();
         await tryStartBgMusic();
 
-        const sections = content.querySelectorAll(".tl-gift-section");
-        sections.forEach((s, i) => {
-            if (s.getBoundingClientRect().top < window.innerHeight + 120) {
-                setTimeout(() => s.classList.add("tl-gift-revealed"), 120 + i * 90);
-            }
-        });
-
+        // الانتقال المباشر للقسم الأول (الرسالة) بدلاً من scrollIntoView
         setTimeout(() => {
-            const firstSection = content.querySelector(".tl-gift-section");
-            if (firstSection) {
-                firstSection.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-            } else {
-                content.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-            }
-        }, 500);
+            window.dispatchEvent(new CustomEvent("tl-go-to-section", { detail: { index: 0 } }));
+        }, 600); // انتظار انتهاء حركة فتح الصندوق
     };
 
     box.addEventListener("click", openGift);
-    // Removed btn listener
     cleanupFns.push(() => {
         box.removeEventListener("click", openGift);
     });
@@ -905,31 +876,146 @@ function bindSectionNav() {
     if (!nav) return;
     const dots = nav.querySelectorAll(".tl-gift-nav-dot");
     if (!dots.length) return;
-    const sections = Array.from(dots).map(d => document.getElementById(d.dataset.target)).filter(Boolean);
-    if (!sections.length) return;
 
     const onClick = (e) => {
         const btn = e.target.closest(".tl-gift-nav-dot");
         if (!btn) return;
-        const target = document.getElementById(btn.dataset.target);
-        if (target) target.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+        const index = Array.from(dots).indexOf(btn);
+        window.dispatchEvent(new CustomEvent("tl-go-to-section", { detail: { index } }));
     };
+
     nav.addEventListener("click", onClick);
     cleanupFns.push(() => nav.removeEventListener("click", onClick));
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            const id = entry.target.id;
-            dots.forEach(d => d.classList.toggle("is-active", d.dataset.target === id));
-        });
-    }, { rootMargin: "-45% 0px -45% 0px", threshold: 0 });
-    sections.forEach(s => observer.observe(s));
-    cleanupFns.push(() => observer.disconnect());
 }
 
 /* ────────────────────────────────────────────────────────────
-   Scroll reveals
+   Full-Screen Navigation (wheel + touch + dots)
+   ──────────────────────────────────────────────────────────── */
+function bindFullScreenNavigation() {
+    const sections = Array.from(document.querySelectorAll(".tl-gift-section"));
+    if (sections.length === 0) return;
+
+    let currentIndex = 0;
+    let isTransitioning = false;
+
+    const goToSection = (index) => {
+        if (index < 0 || index >= sections.length || isTransitioning || index === currentIndex) return;
+
+        isTransitioning = true;
+        const prevIndex = currentIndex;
+        currentIndex = index;
+
+        // إعادة ضبط الظرف إذا غادرنا قسم الرسالة
+        if (sections[prevIndex]?.id === "tl-gift-section-letter" && window.tlResetEnvelope) {
+            window.tlResetEnvelope();
+        }
+
+        // إغلاق الفيديو إذا كان مفتوحاً
+        const videoModal = document.getElementById("tlGiftVideoModal");
+        if (videoModal && videoModal.classList.contains("tl-gift-active")) {
+            document.getElementById("tlGiftVideoClose")?.click();
+        }
+
+        sections.forEach((sec, i) => {
+            sec.classList.remove("is-active", "is-prev", "is-next");
+            if (i === index) {
+                sec.classList.add("is-active");
+                sec.scrollTop = 0; // تصفير التمرير الداخلي للقسم الجديد
+            } else if (i < index) {
+                sec.classList.add("is-prev");
+            } else {
+                sec.classList.add("is-next");
+            }
+        });
+
+        // تحديث النقاط الجانبية
+        document.querySelectorAll(".tl-gift-nav-dot").forEach((dot, i) => {
+            dot.classList.toggle("is-active", i === index);
+        });
+
+        setTimeout(() => { isTransitioning = false; }, 850);
+    };
+
+    // استقبال الحدث من زر فتح الهدية
+    const onGoToSection = (e) => {
+        goToSection(e.detail.index);
+    };
+    window.addEventListener("tl-go-to-section", onGoToSection);
+
+    // التنقل بعجلة الفأرة (Wheel)
+    const onWheel = (e) => {
+        if (isTransitioning) return;
+
+        // السماح بالتمرير الداخلي إذا كان القسم طويلاً
+        const activeSection = sections[currentIndex];
+        const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
+
+        if (isScrollable) {
+            const isAtBottom = activeSection.scrollTop + activeSection.clientHeight >= activeSection.scrollHeight - 10;
+            const isAtTop = activeSection.scrollTop <= 10;
+            if ((e.deltaY > 0 && !isAtBottom) || (e.deltaY < 0 && !isAtTop)) {
+                return; // اترك المتصفح يمرر المحتوى الداخلي
+            }
+        }
+
+        // تجاهل التمرير إذا كان داخل معرض الصور (لأنه يمرر أفقياً)
+        if (e.target.closest(".tl-gift-carousel-viewport")) return;
+
+        e.preventDefault();
+        if (e.deltaY > 30) goToSection(currentIndex + 1);
+        else if (e.deltaY < -30) goToSection(currentIndex - 1);
+    };
+
+    // التنقل باللمس (Touch)
+    let touchStartY = 0;
+    let touchStartX = 0;
+
+    const onTouchStart = (e) => {
+        touchStartY = e.touches[0].clientY;
+        touchStartX = e.touches[0].clientX;
+    };
+
+    const onTouchEnd = (e) => {
+        if (isTransitioning) return;
+        if (e.target.closest(".tl-gift-carousel-viewport")) return; // تجاهل السحب الأفقي للمعرض
+
+        const deltaY = touchStartY - e.changedTouches[0].clientY;
+        const deltaX = touchStartX - e.changedTouches[0].clientX;
+
+        // التأكد من أن السحب عمودي وليس أفقي
+        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 50) {
+            const activeSection = sections[currentIndex];
+            const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
+
+            if (isScrollable) {
+                const isAtBottom = activeSection.scrollTop + activeSection.clientHeight >= activeSection.scrollHeight - 10;
+                const isAtTop = activeSection.scrollTop <= 10;
+                if ((deltaY > 0 && !isAtBottom) || (deltaY < 0 && !isAtTop)) return;
+            }
+
+            if (deltaY > 50) goToSection(currentIndex + 1);
+            else if (deltaY < -50) goToSection(currentIndex - 1);
+        }
+    };
+
+    const contentEl = document.getElementById("tlGiftContent");
+    contentEl.addEventListener("wheel", onWheel, { passive: false });
+    contentEl.addEventListener("touchstart", onTouchStart, { passive: true });
+    contentEl.addEventListener("touchend", onTouchEnd, { passive: true });
+
+    cleanupFns.push(() => {
+        contentEl.removeEventListener("wheel", onWheel);
+        contentEl.removeEventListener("touchstart", onTouchStart);
+        contentEl.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("tl-go-to-section", onGoToSection);
+    });
+
+    // تفعيل القسم الأول مبدئياً
+    goToSection(0);
+}
+
+/* ────────────────────────────────────────────────────────────
+   Scroll reveals (legacy — kept for backwards compat)
    ──────────────────────────────────────────────────────────── */
 function setupScrollReveal() {
     if (reduceMotion() || typeof IntersectionObserver === "undefined") {
