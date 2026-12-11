@@ -193,7 +193,7 @@ function buildGiftHtml(card, message) {
     if (giftImages.length) navItems.push({ id: "tl-gift-section-gallery", label: "الصور" });
     if (giftVideos.length) navItems.push({ id: "tl-gift-section-videos", label: "الفيديوهات" });
     if (audioTracks.length) navItems.push({ id: "tl-gift-section-audio", label: "الموسيقى" });
-    navItems.push({ id: "tl-gift-section-footer", label: "الختام" });
+    // Removed footer from nav
 
     return `
     <div class="tl-gift-card" data-gift-opened="false">
@@ -212,12 +212,7 @@ function buildGiftHtml(card, message) {
                 </button>
             </div>
             <div class="tl-gift-hero-text">
-                <span class="tl-gift-label"><i class="fa-solid fa-gift"></i> كرت هدية</span>
                 <h1 class="tl-gift-title">${escapeHtml(card.title) || "🎁 هدية خاصة 🎁"}</h1>
-                <p class="tl-gift-subtitle">أُهديت إليك بكل الحب — اضغط على الصندوق لبدء التجربة</p>
-                <button type="button" class="tl-gift-open-btn" id="tlGiftOpenBtn">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> افتح الهدية
-                </button>
             </div>
         </section>
         <div class="tl-gift-content" id="tlGiftContent" aria-hidden="true">
@@ -225,7 +220,6 @@ function buildGiftHtml(card, message) {
             ${giftImages.length ? buildGallery() : ""}
             ${giftVideos.length ? buildVideos() : ""}
             ${audioTracks.length ? buildMusicPlayerHtml() : ""}
-            ${buildFooter()}
         </div>
         ${bgMusicUrl ? buildBgMusicUi() : ""}
         ${buildVideoModal()}
@@ -253,6 +247,7 @@ function buildMessage(message) {
         </div>
     </section>`;
 }
+
 function bindEnvelope() {
     const section = document.getElementById('tl-gift-section-letter');
     const envelope = document.getElementById('tlGiftEnvelope');
@@ -295,7 +290,6 @@ function bindEnvelope() {
         observer.disconnect();
     });
 }
-
 
 function buildGallery() {
     const n = giftImages.length;
@@ -365,16 +359,6 @@ function buildMusicPlayerHtml() {
                 <span></span><span></span><span></span><span></span><span></span>
             </div>
             <audio id="tlGiftAudioEl" src="${track.url}" preload="metadata" playsinline></audio>
-        </div>
-    </section>`;
-}
-
-function buildFooter() {
-    return `
-    <section class="tl-gift-section tl-gift-section--light tl-gift-footer" id="tl-gift-section-footer">
-        <div class="tl-gift-footer-inner">
-            <span class="tl-gift-footer-heart">♥</span>
-            <span class="tl-gift-footer-text">من أجلك، بكل الحب</span>
         </div>
     </section>`;
 }
@@ -458,7 +442,6 @@ function buildSectionNav(items) {
    ──────────────────────────────────────────────────────────── */
 function bindOpenExperience() {
     const box = document.getElementById("tlGiftBox");
-    const btn = document.getElementById("tlGiftOpenBtn");
     const cardEl = document.querySelector(".tl-gift-card");
     const content = document.getElementById("tlGiftContent");
     if (!box || !cardEl || !content) return;
@@ -490,10 +473,9 @@ function bindOpenExperience() {
     };
 
     box.addEventListener("click", openGift);
-    btn?.addEventListener("click", openGift);
+    // Removed btn listener
     cleanupFns.push(() => {
         box.removeEventListener("click", openGift);
-        btn?.removeEventListener("click", openGift);
     });
 }
 
@@ -656,7 +638,7 @@ function bindGallery() {
                 }
             }
         });
-    }, { root: viewport, rootMargin: "0px -40% 0px -40%", threshold: 0 });
+    }, { root: viewport, rootMargin: "0px -45% 0px -45%", threshold: 0 }); // Tightened rootMargin
 
     cards.forEach(card => observer.observe(card));
     cleanupFns.push(() => observer.disconnect());
