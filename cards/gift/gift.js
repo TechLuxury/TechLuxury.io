@@ -22,30 +22,39 @@ const audioManager = (() => {
         registerBackground(el) { if (el) bgEl = el; },
         async playBackground() {
             if (!bgEl) return false;
-            try { if (typeof bgEl.volume !== "number") bgEl.volume = 0.5; await bgEl.play(); return true; } catch { return false; }
+            try {
+                // إيقاف أي صوت أمامي يعمل حالياً
+                for (const f of foregrounds) { if (!f.paused) f.pause(); }
+                if (typeof bgEl.volume !== "number") bgEl.volume = 0.5;
+                await bgEl.play();
+                bgUserPaused = false;
+                return true;
+            } catch { return false; }
         },
         toggleBackground() {
             if (!bgEl) return;
-            if (bgEl.paused) { bgUserPaused = false; bgEl.play().catch(() => {}); }
-            else { bgUserPaused = true; bgEl.pause(); }
+            if (bgEl.paused) {
+                this.playBackground();
+            } else {
+                bgUserPaused = true;
+                bgEl.pause();
+            }
         },
         registerForeground(el) {
             if (!el || foregrounds.has(el)) return;
             foregrounds.add(el);
             el._tlOnPlay = () => {
-                for (const other of foregrounds) {
-                    if (other !== el && !other.paused) { try { other.pause(); } catch {} }
-                }
+                for (const other of foregrounds) { if (other !== el && !other.paused) other.pause(); }
                 if (bgEl && !bgEl.paused) { bgWasPlaying = true; bgEl.pause(); }
             };
             el._tlOnStop = () => {
                 setTimeout(() => {
                     if (el._tlSwitching) return;
-                    const anyPlaying = Array.from(foregrounds).some(f => f !== el && !f.paused && !f.ended);
+                    const anyPlaying = Array.from(foregrounds).some(f => !f.paused && !f.ended);
                     if (anyPlaying) return;
                     if (bgEl && bgWasPlaying && !bgUserPaused) { bgEl.play().catch(() => {}); }
                     bgWasPlaying = false;
-                }, 120);
+                }, 150);
             };
             el.addEventListener("play", el._tlOnPlay);
             el.addEventListener("pause", el._tlOnStop);
@@ -259,7 +268,7 @@ function bindEnvelope() {
     };
     envelope.addEventListener("click", openEnvelope);
 
-    // دالة إعادة الضبط التي سيتم استدعاؤها عند مغادرة القسم
+    // دالة إعادة الضبط عند مغادرة القسم
     window.tlResetEnvelope = () => {
         if (envelope.dataset.envelopeOpened === 'true') {
             envelope.classList.remove('is-open');
@@ -438,16 +447,14 @@ function bindOpenExperience() {
         if (!reduceMotion()) spawnHeartsBurst();
         await tryStartBgMusic();
 
-        // الانتقال المباشر للقسم الأول (الرسالة) بدلاً من scrollIntoView
+        // الانتقال المباشر للرسالة
         setTimeout(() => {
             window.dispatchEvent(new CustomEvent("tl-go-to-section", { detail: { index: 0 } }));
-        }, 600); // انتظار انتهاء حركة فتح الصندوق
+        }, 600);
     };
 
     box.addEventListener("click", openGift);
-    cleanupFns.push(() => {
-        box.removeEventListener("click", openGift);
-    });
+    cleanupFns.push(() => box.removeEventListener("click", openGift));
 }
 
 function spawnHeartsBurst() {
@@ -905,12 +912,10 @@ function bindFullScreenNavigation() {
         const prevIndex = currentIndex;
         currentIndex = index;
 
-        // إعادة ضبط الظرف إذا غادرنا قسم الرسالة
         if (sections[prevIndex]?.id === "tl-gift-section-letter" && window.tlResetEnvelope) {
             window.tlResetEnvelope();
         }
 
-        // إغلاق الفيديو إذا كان مفتوحاً
         const videoModal = document.getElementById("tlGiftVideoModal");
         if (videoModal && videoModal.classList.contains("tl-gift-active")) {
             document.getElementById("tlGiftVideoClose")?.click();
@@ -920,7 +925,7 @@ function bindFullScreenNavigation() {
             sec.classList.remove("is-active", "is-prev", "is-next");
             if (i === index) {
                 sec.classList.add("is-active");
-                sec.scrollTop = 0; // تصفير التمرير الداخلي للقسم الجديد
+                sec.scrollTop = 0;
             } else if (i < index) {
                 sec.classList.add("is-prev");
             } else {
@@ -928,7 +933,6 @@ function bindFullScreenNavigation() {
             }
         });
 
-        // تحديث النقاط الجانبية
         document.querySelectorAll(".tl-gift-nav-dot").forEach((dot, i) => {
             dot.classList.toggle("is-active", i === index);
         });
@@ -936,37 +940,28 @@ function bindFullScreenNavigation() {
         setTimeout(() => { isTransitioning = false; }, 850);
     };
 
-    // استقبال الحدث من زر فتح الهدية
-    const onGoToSection = (e) => {
-        goToSection(e.detail.index);
-    };
-    window.addEventListener("tl-go-to-section", onGoToSection);
+    window.addEventListener("tl-go-to-section", (e) => goToSection(e.detail.index));
 
-    // التنقل بعجلة الفأرة (Wheel)
+    // --- Desktop Wheel ---
     const onWheel = (e) => {
         if (isTransitioning) return;
+        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
 
-        // السماح بالتمرير الداخلي إذا كان القسم طويلاً
         const activeSection = sections[currentIndex];
         const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
 
         if (isScrollable) {
             const isAtBottom = activeSection.scrollTop + activeSection.clientHeight >= activeSection.scrollHeight - 10;
             const isAtTop = activeSection.scrollTop <= 10;
-            if ((e.deltaY > 0 && !isAtBottom) || (e.deltaY < 0 && !isAtTop)) {
-                return; // اترك المتصفح يمرر المحتوى الداخلي
-            }
+            if ((e.deltaY > 0 && !isAtBottom) || (e.deltaY < 0 && !isAtTop)) return;
         }
-
-        // تجاهل التمرير إذا كان داخل معرض الصور (لأنه يمرر أفقياً)
-        if (e.target.closest(".tl-gift-carousel-viewport")) return;
 
         e.preventDefault();
         if (e.deltaY > 30) goToSection(currentIndex + 1);
         else if (e.deltaY < -30) goToSection(currentIndex - 1);
     };
 
-    // التنقل باللمس (Touch)
+    // --- Mobile Touch ---
     let touchStartY = 0;
     let touchStartX = 0;
 
@@ -975,15 +970,31 @@ function bindFullScreenNavigation() {
         touchStartX = e.touches[0].clientX;
     };
 
+    const onTouchMove = (e) => {
+        if (isTransitioning) {
+            e.preventDefault();
+            return;
+        }
+        // تجاهل السحب داخل العناصر التفاعلية
+        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
+
+        const deltaY = touchStartY - e.touches[0].clientY;
+        const deltaX = touchStartX - e.touches[0].clientX;
+
+        // إذا كانت الحركة عمودية ومقصودة، امنع تمرير الشاشة الافتراضي
+        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 20) {
+            e.preventDefault();
+        }
+    };
+
     const onTouchEnd = (e) => {
         if (isTransitioning) return;
-        if (e.target.closest(".tl-gift-carousel-viewport")) return; // تجاهل السحب الأفقي للمعرض
+        if (e.target.closest(".tl-gift-carousel-viewport, .tl-gift-video-modal, .tl-gift-playlist")) return;
 
         const deltaY = touchStartY - e.changedTouches[0].clientY;
         const deltaX = touchStartX - e.changedTouches[0].clientX;
 
-        // التأكد من أن السحب عمودي وليس أفقي
-        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 50) {
+        if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 60) {
             const activeSection = sections[currentIndex];
             const isScrollable = activeSection.scrollHeight > activeSection.clientHeight;
 
@@ -993,24 +1004,25 @@ function bindFullScreenNavigation() {
                 if ((deltaY > 0 && !isAtBottom) || (deltaY < 0 && !isAtTop)) return;
             }
 
-            if (deltaY > 50) goToSection(currentIndex + 1);
-            else if (deltaY < -50) goToSection(currentIndex - 1);
+            if (deltaY > 0) goToSection(currentIndex + 1); // سحب لأعلى = القسم التالي
+            else goToSection(currentIndex - 1); // سحب لأسفل = القسم السابق
         }
     };
 
     const contentEl = document.getElementById("tlGiftContent");
     contentEl.addEventListener("wheel", onWheel, { passive: false });
     contentEl.addEventListener("touchstart", onTouchStart, { passive: true });
+    contentEl.addEventListener("touchmove", onTouchMove, { passive: false });
     contentEl.addEventListener("touchend", onTouchEnd, { passive: true });
 
     cleanupFns.push(() => {
         contentEl.removeEventListener("wheel", onWheel);
         contentEl.removeEventListener("touchstart", onTouchStart);
+        contentEl.removeEventListener("touchmove", onTouchMove);
         contentEl.removeEventListener("touchend", onTouchEnd);
-        window.removeEventListener("tl-go-to-section", onGoToSection);
+        window.removeEventListener("tl-go-to-section", goToSection);
     });
 
-    // تفعيل القسم الأول مبدئياً
     goToSection(0);
 }
 
